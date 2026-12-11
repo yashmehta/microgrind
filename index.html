@@ -1002,7 +1002,19 @@
     async function enableNotifications() {
       if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
-      if (perm === 'granted') triggerNotification();
+      if (perm !== 'granted') return;
+      triggerNotification();
+      const vapidKey = localStorage.getItem('mg_vapid');
+      if (db && user && vapidKey) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const token = await firebase.messaging().getToken({ vapidKey, serviceWorkerRegistration: reg });
+          if (token) {
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            await db.collection('users').doc(user.uid).set({ fcmToken: token, timezone: tz }, { merge: true });
+          }
+        } catch (e) { console.error('FCM token:', e); }
+      }
     }
 
     function triggerNotification() {
@@ -1037,6 +1049,9 @@
         const cfg = (new Function('return ' + clean))();
         if (!firebase.apps.length) firebase.initializeApp(cfg);
         db = firebase.firestore();
+        navigator.serviceWorker.ready.then(reg => {
+          reg.active?.postMessage({ type: 'INIT_FIREBASE', config: cfg });
+        });
 
         firebase.auth().onAuthStateChanged(async (u) => {
           user = u;
