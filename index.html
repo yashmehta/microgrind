@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#F6F4EF" id="meta-theme-color" />
+  <title>MicroGrind</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #F6F4EF;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #EDE9E0;
+      --text-primary: #1E2421;
+      --text-secondary: #68706B;
+      --border-color: #E2DDD2;
+      --accent: #3D6B58;
+      --accent-soft: #E8F0EC;
+      --accent-warm: #B86B52;
+      --accent-warm-soft: #F7ECE8;
+    }
+
+    body.bark-mode {
+      --bg-main: #161513;
+      --bg-card: #211F1C;
+      --bg-subtle: #2B2824;
+      --text-primary: #EAE5DC;
+      --text-secondary: #9A938A;
+      --border-color: #36322D;
+      --accent: #7EA894;
+      --accent-soft: #23302A;
+      --accent-warm: #D48870;
+      --accent-warm-soft: #332420;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 16px 16px 40px 16px;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .btn-pill {
+      border-radius: 9999px;
+      font-weight: 600;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn-pill:active {
+      transform: scale(0.97);
+    }
+
+    .accordion {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.25s ease-out;
+    }
+    .accordion.open {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner {
+      overflow: hidden;
+    }
+
+    /* Smooth 60fps Studio Dual-Frame Crossfade */
+    .studio-stage {
+      position: relative;
+      width: 100%;
+      height: 195px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #141413;
+      border: 1px solid var(--border-color);
+    }
+    .studio-stage img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      will-change: opacity, transform;
+    }
+    .studio-stage img.frame-b {
+      animation: phaseBlend 3.6s ease-in-out infinite;
+    }
+    .studio-stage.split-view {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2px;
+    }
+    .studio-stage.split-view img {
+      position: static;
+      animation: none !important;
+      opacity: 1 !important;
+    }
+
+    @keyframes phaseBlend {
+      0%, 35% { opacity: 0; transform: scale(1.0); }
+      50%, 85% { opacity: 1; transform: scale(1.03); }
+      100% { opacity: 0; transform: scale(1.0); }
+    }
+
+    /* Slide-over Settings Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-main);
+      border-left: 1px solid var(--border-color);
+      z-index: 50;
+      transform: translateX(100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
+      padding: 20px 18px 40px 18px;
+    }
+    .drawer-panel.open {
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-5">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight">MicroGrind</h1>
+          <span id="sync-status" class="text-[11px] font-medium px-2 py-0.5 rounded-full" style="background: var(--bg-subtle); color: var(--text-secondary);">Local</span>
+          <span id="db-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Loading DB...</span>
+        </div>
+        <p id="wit-line" class="text-xs mt-0.5 leading-relaxed" style="color: var(--text-secondary);">Small daily reps beat heroic one-offs.</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="refreshWit()" title="New prompt" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+        <button onclick="toggleTheme()" id="theme-toggle" title="Toggle Bark / Light Mode" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+          <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button onclick="toggleDrawer(true)" title="Settings" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Continuity & Grace Shield Card -->
+    <section class="card mb-4 flex items-center justify-between" style="background: var(--accent-soft); border-color: var(--accent);">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl flex items-center justify-center" style="background: var(--bg-card); color: var(--accent);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="streak-label" class="text-base font-bold">0 Day Streak</span>
+            <span id="grace-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--bg-card); color: var(--accent);">1-Day Grace Active</span>
+          </div>
+          <p id="streak-sub" class="text-xs mt-0.5" style="color: var(--text-secondary);">One missed day is forgiven automatically.</p>
+        </div>
+      </div>
+      <div class="text-right pl-2">
+        <div class="text-[11px] font-medium uppercase tracking-wider" style="color: var(--text-secondary);">Level</div>
+        <div id="level-label" class="text-lg font-bold" style="color: var(--accent);">1</div>
+      </div>
+    </section>
+
+    <!-- Training Sessions -->
+    <section class="card mb-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Training Sessions</h2>
+        <span id="evening-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: var(--accent-warm-soft); color: var(--accent-warm);">Evening: 15 min</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="openSession('desk')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--bg-subtle); border-color: var(--border-color);">
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="font-bold text-sm">Desk Escape</div>
+          <div class="text-xs mt-0.5" style="color: var(--text-secondary);">5–8 min • Mobility</div>
+        </button>
+
+        <button onclick="openSession('evening')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-warm-soft); border-color: var(--accent-warm);">
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent-warm);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
+          </div>
+          <div class="font-bold text-sm">Evening Session</div>
+          <div id="evening-sub" class="text-xs mt-0.5" style="color: var(--text-secondary);">15 min • Strength + Flow</div>
+        </button>
+      </div>
+
+      <!-- Collapsible Active Session Drawer -->
+      <div id="session-accordion" class="accordion mt-3">
+        <div class="accordion-inner">
+          <div class="pt-3.5 border-t" style="border-color: var(--border-color);">
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <span id="session-tag" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full" style="background: var(--bg-subtle); color: var(--text-secondary);">EVENING SESSION</span>
+                <h3 id="session-heading" class="font-bold text-base mt-1">Level 1 Progressive Routine</h3>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="shuffleSession()" title="Shuffle Wildcard Moves" class="text-xs font-medium px-2.5 py-1.5 rounded-full border" style="background: var(--accent-soft); border-color: var(--accent); color: var(--accent);">Shuffle</button>
+                <button onclick="closeSession()" class="text-xs font-medium px-2.5 py-1.5 rounded-full border" style="background: var(--bg-subtle); border-color: var(--border-color);">Close</button>
+              </div>
+            </div>
+
+            <!-- Rest / Hold Timer -->
+            <div class="flex items-center justify-between p-3 rounded-2xl mb-3.5" style="background: var(--bg-subtle);">
+              <div>
+                <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Interval Timer</div>
+                <div id="timer-readout" class="text-xl font-bold tabular-nums">00:45</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="setTimer(30)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">30s</button>
+                <button onclick="setTimer(45)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">45s</button>
+                <button onclick="setTimer(60)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">60s</button>
+                <button onclick="toggleTimer()" id="timer-btn" class="px-3.5 py-1.5 text-xs rounded-full font-semibold text-white" style="background: var(--accent);">Start</button>
+              </div>
+            </div>
+
+            <!-- Exercises Container -->
+            <div id="exercise-cards" class="space-y-3.5"></div>
+
+            <!-- Progressive Calibration Footer -->
+            <div class="mt-4 p-3.5 rounded-2xl border" style="background: var(--bg-subtle); border-color: var(--border-color);">
+              <div class="text-xs font-semibold mb-2.5 text-center">Complete session & calibrate next difficulty:</div>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="finishSession('easy')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent);">Too Easy (+1 Lvl)</button>
+                <button onclick="finishSession('right')" class="py-2 px-2 rounded-xl text-xs font-semibold border" style="background: var(--bg-card); border-color: var(--border-color);">Just Right</button>
+                <button onclick="finishSession('tough')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent-warm);">Tough (Hold)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Daily Habits Stack -->
+    <section class="card">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Daily Atomic Habits</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Consistent baseline routines</p>
+        </div>
+        <span id="habit-counter" class="text-xs font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">0 / 5</span>
+      </div>
+
+      <div id="habit-items" class="space-y-2"></div>
+
+      <div class="mt-3 flex gap-2">
+        <input id="habit-input" type="text" placeholder="Add a daily habit (e.g., 5 min Dutch practice)..." class="flex-1 text-xs px-3.5 py-2.5 rounded-full border outline-none" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+        <button onclick="addHabit()" class="btn-pill px-4 py-2 text-xs text-white" style="background: var(--accent);">Add</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Slide-Over Unified Settings Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <aside id="settings-drawer" class="drawer-panel">
+    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
+      <div>
+        <h2 class="text-base font-bold">Settings & Configuration</h2>
+        <p class="text-xs" style="color: var(--text-secondary);">Equipment, alerts, and cloud sync</p>
+      </div>
+      <button onclick="toggleDrawer(false)" class="w-8 h-8 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="space-y-4">
+      <!-- 1. Home Equipment -->
+      <div class="card">
+        <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Equipment Inventory</h3>
+        <p class="text-xs mb-3" style="color: var(--text-secondary);">Filter the 800+ exercise library to match your available gear.</p>
+        <div class="space-y-2">
+          <label class="flex items-center justify-between p-3 rounded-xl cursor-pointer" style="background: var(--bg-subtle);">
+            <span class="text-xs font-semibold">Adjustable Dumbbells</span>
+            <input type="checkbox" id="cfg-dumbbells" onchange="updateGear()" class="w-4 h-4 accent-emerald-700" checked />
+          </label>
+          <label class="flex items-center justify-between p-3 rounded-xl cursor-pointer" style="background: var(--bg-subtle);">
+            <span class="text-xs font-semibold">Yoga / Exercise Mat</span>
+            <input type="checkbox" id="cfg-mat" onchange="updateGear()" class="w-4 h-4 accent-emerald-700" checked />
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Scheduled Reminders -->
+      <div class="card">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Daily Reminders</h3>
+          <button onclick="enableNotifications()" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Allow Alerts</button>
+        </div>
+        <p class="text-xs mb-3" style="color: var(--text-secondary);">Set custom times for desk mobility and evening training.</p>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between p-3 rounded-xl" style="background: var(--bg-subtle);">
+            <span class="text-xs font-semibold">Desk Mobility Break</span>
+            <input type="time" id="cfg-desk-time" value="14:30" onchange="updateReminders()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border" style="background: var(--bg-card); border-color: var(--border-color);" />
+          </div>
+          <div class="flex items-center justify-between p-3 rounded-xl" style="background: var(--bg-subtle);">
+            <span class="text-xs font-semibold">Evening Session</span>
+            <input type="time" id="cfg-evening-time" value="19:30" onchange="updateReminders()" class="px-2.5 py-1 rounded-lg text-xs font-semibold border" style="background: var(--bg-card); border-color: var(--border-color);" />
+          </div>
+        </div>
+        <button onclick="triggerNotification()" class="w-full mt-3 btn-pill py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">
+          Send Test Notification
+        </button>
+      </div>
+
+      <!-- 3. Firebase Cloud Sync -->
+      <div class="card">
+        <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Cloud Sync (Firebase)</h3>
+        <p class="text-xs mb-3" style="color: var(--text-secondary);">Keys are stored strictly in your phone's localStorage.</p>
+
+        <div id="user-card" class="hidden mb-3 p-3 rounded-xl flex items-center justify-between" style="background: var(--accent-soft);">
+          <div>
+            <div id="user-name" class="text-xs font-bold">Signed In</div>
+            <div id="user-email" class="text-[11px]" style="color: var(--text-secondary);"></div>
+          </div>
+          <button onclick="signOutCloud()" class="text-xs font-semibold px-3 py-1 rounded-full" style="background: var(--bg-card);">Sign Out</button>
+        </div>
+
+        <button id="signin-btn" onclick="signInCloud()" class="w-full btn-pill py-2.5 text-xs text-white mb-3" style="background: var(--accent);">
+          Sign in with Google
+        </button>
+
+        <details class="text-xs">
+          <summary class="cursor-pointer font-semibold py-1" style="color: var(--text-secondary);">Configure Firebase & VAPID Keys</summary>
+          <div class="space-y-2 mt-2">
+            <textarea id="cfg-fb-json" rows="4" placeholder="Paste const firebaseConfig = { ... }" class="w-full p-2.5 rounded-xl border text-[11px] font-mono" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);"></textarea>
+            <input id="cfg-vapid" type="text" placeholder="Web Push Key pair (BEXXX...)" class="w-full p-2.5 rounded-xl border text-[11px] font-mono" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+            <button onclick="saveCloudKeys()" class="w-full btn-pill py-2 text-xs text-white" style="background: var(--accent-warm);">Save Configuration</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- 4. Optional Gemini AI & Backup -->
+      <div class="card">
+        <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">AI Commentary & Backup</h3>
+        <p class="text-xs mb-2.5" style="color: var(--text-secondary);">Optional Gemini API key for personalized prompts.</p>
+        <div class="flex gap-2 mb-3">
+          <input id="cfg-gemini" type="password" placeholder="AIzaSy..." class="flex-1 text-xs px-3 py-2 rounded-xl border" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+          <button onclick="saveGemini()" class="btn-pill px-4 py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Save</button>
+        </div>
+        <button onclick="exportBackup()" class="w-full btn-pill py-2 text-xs border" style="background: var(--bg-subtle); border-color: var(--border-color);">
+          Export Progress JSON
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+
+  <script>
+    const WIT_DECK = [
+      "Your spine currently resembles a question mark. Five minutes will fix it.",
+      "Atomic Habits rule: make the daily minimum so small you cannot say no.",
+      "Your dumbbells are starting to suspect they are decorative paperweights.",
+      "Five minutes of mobility work: significantly cheaper than physiotherapy.",
+      "You do not need a surge of motivation—just fifteen minutes and zero negotiation.",
+      "Hydrate before your focus evaporates.",
+      "Grace shield active: missing one day is recovery; missing two is a habit."
+    ];
+
+    const BASE_IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
+    const DB_JSON_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
+
+    // Offline / Fallback Core Exercises
+    const FALLBACK_EXERCISES = [
+      {
+        id: 'Cat_Stretch',
+        name: 'Cat-Cow Thoracic Mobilization',
+        mode: 'desk',
+        tag: 'Spine Mobility',
+        gear: ['mat'],
+        base: 8,
+        inc: 2,
+        unit: 'slow cycles',
+        imgA: `${BASE_IMG}/Cat_Stretch/0.jpg`,
+        imgB: `${BASE_IMG}/Cat_Stretch/1.jpg`,
+        cue: 'Inhale as you drop the belly and lift the chest; exhale as you round the upper back.'
+      },
+      {
+        id: 'Groiners',
+        name: 'World’s Greatest Hip & Thoracic Opener',
+        mode: 'desk',
+        tag: 'Hip Flexor Reset',
+        gear: [],
+        base: 5,
+        inc: 1,
+        unit: 'reps / side',
+        imgA: `${BASE_IMG}/Groiners/0.jpg`,
+        imgB: `${BASE_IMG}/Groiners/1.jpg`,
+        cue: 'Step wide outside your hand, sink the hips gently, and rotate your chest toward the ceiling.'
+      },
+      {
+        id: 'Bodyweight_Squat',
+        name: 'Tempo Bodyweight Squat',
+        mode: 'desk',
+        tag: 'Circulation Boost',
+        gear: [],
+        base: 12,
+        inc: 3,
+        unit: 'reps',
+        imgA: `${BASE_IMG}/Bodyweight_Squat/0.jpg`,
+        imgB: `${BASE_IMG}/Bodyweight_Squat/1.jpg`,
+        cue: 'Three seconds down, pause at parallel, drive evenly through mid-foot and heel.'
+      },
+      {
+        id: 'Goblet_Squat',
+        name: 'Dumbbell Goblet Squat',
+        mode: 'evening',
+        tag: 'Anchor • Lower Body',
+        gear: ['dumbbells'],
+        base: 10,
+        inc: 2,
+        unit: 'reps × 3 sets',
+        imgA: `${BASE_IMG}/Goblet_Squat/0.jpg`,
+        imgB: `${BASE_IMG}/Goblet_Squat/1.jpg`,
+        cue: 'Hold the dumbbell close to your sternum, keep elbows tucked inside knees at the bottom.'
+      },
+      {
+        id: 'Bent_Over_Two-Dumbbell_Row',
+        name: 'Bent-Over Dumbbell Row',
+        mode: 'evening',
+        tag: 'Anchor • Upper Back',
+        gear: ['dumbbells'],
+        base: 10,
+        inc: 2,
+        unit: 'reps × 3 sets',
+        imgA: `${BASE_IMG}/Bent_Over_Two-Dumbbell_Row/0.jpg`,
+        imgB: `${BASE_IMG}/Bent_Over_Two-Dumbbell_Row/1.jpg`,
+        cue: 'Hinge at the hips with a flat spine; pull dumbbells toward your hip pockets, not your shoulders.'
+      },
+      {
+        id: 'Pushups',
+        name: 'Controlled Push-Up',
+        mode: 'evening',
+        tag: 'Anchor • Push',
+        gear: ['mat'],
+        base: 8,
+        inc: 2,
+        unit: 'reps × 3 sets',
+        imgA: `${BASE_IMG}/Pushups/0.jpg`,
+        imgB: `${BASE_IMG}/Pushups/1.jpg`,
+        cue: 'Maintain a rigid plank line from crown to heels; keep elbows at roughly 45 degrees.'
+      },
+      {
+        id: 'Plank',
+        name: 'Forearm Plank Hold',
+        mode: 'evening',
+        tag: 'Wildcard • Core Stability',
+        gear: ['mat'],
+        base: 40,
+        inc: 10,
+        unit: 'sec hold',
+        imgA: `${BASE_IMG}/Plank/0.jpg`,
+        imgB: `${BASE_IMG}/Plank/1.jpg`,
+        cue: 'Brace your abs as if expecting a tap, squeeze glutes, and press forearms firmly into the mat.'
+      },
+      {
+        id: 'Dumbbell_Lunges',
+        name: 'Dumbbell Reverse Lunge',
+        mode: 'evening',
+        tag: 'Wildcard • Unilateral',
+        gear: ['dumbbells'],
+        base: 8,
+        inc: 2,
+        unit: 'reps / leg',
+        imgA: `${BASE_IMG}/Dumbbell_Lunges/0.jpg`,
+        imgB: `${BASE_IMG}/Dumbbell_Lunges/1.jpg`,
+        cue: 'Step back softly, keep your front shin vertical, and drive up through the front heel.'
+      }
+    ];
+
+    let fullCatalog = [...FALLBACK_EXERCISES];
+    let activeMode = 'evening';
+
+    // Load & Cache 800+ Open-Source Studio Exercises
+    async function loadExerciseCatalog() {
+      const badge = document.getElementById('db-badge');
+      try {
+        const cached = localStorage.getItem('mg_exercise_catalog_v1');
+        let rawList = cached ? JSON.parse(cached) : null;
+
+        if (!rawList) {
+          const res = await fetch(DB_JSON_URL);
+          if (!res.ok) throw new Error('Network error');
+          const all = await res.json();
+          // Filter strictly to home-friendly equipment & valid dual-frame studio images
+          rawList = all
+            .filter((item) => {
+              const eq = (item.equipment || '').toLowerCase();
+              const cat = (item.category || '').toLowerCase();
+              const validEq = eq === 'body only' || eq === 'dumbbell' || eq === '' || eq === 'none';
+              const validCat = ['strength', 'stretching', 'plyometrics'].includes(cat);
+              return validEq && validCat && Array.isArray(item.images) && item.images.length >= 2;
+            })
+            .map((item) => {
+              const eq = (item.equipment || '').toLowerCase();
+              const cat = (item.category || '').toLowerCase();
+              const isStretch = cat === 'stretching';
+              const isDumbbell = eq === 'dumbbell';
+              const primaryMuscle = (item.primaryMuscles && item.primaryMuscles[0])
+                ? item.primaryMuscles[0].replace(/^\w/, (c) => c.toUpperCase())
+                : 'Full Body';
+
+              return {
+                id: item.id,
+                name: item.name,
+                mode: isStretch ? 'desk' : 'evening',
+                tag: isStretch ? `Mobility • ${primaryMuscle}` : `Wildcard • ${primaryMuscle}`,
+                gear: isDumbbell ? ['dumbbells'] : [],
+                base: isStretch ? 30 : 10,
+                inc: isStretch ? 5 : 2,
+                unit: isStretch ? 'sec hold' : 'reps × 3 sets',
+                imgA: `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${item.images[0]}`,
+                imgB: `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${item.images[1]}`,
+                cue: (item.instructions && item.instructions[0])
+                  ? item.instructions[0]
+                  : 'Move with controlled tempo and maintain steady breathing.'
+              };
+            });
+
+          localStorage.setItem('mg_exercise_catalog_v1', JSON.stringify(rawList));
+        }
+
+        // Merge curated core moves + full catalog (deduplicated by id)
+        const map = new Map();
+        FALLBACK_EXERCISES.forEach((e) => map.set(e.id, e));
+        rawList.forEach((e) => {
+          if (!map.has(e.id)) map.set(e.id, e);
+        });
+        fullCatalog = Array.from(map.values());
+        badge.textContent = `${fullCatalog.length} Moves`;
+      } catch (err) {
+        badge.textContent = 'Offline Core';
+      }
+    }
+
+    const todayISO = () => new Date().toISOString().split('T')[0];
+
+    let state = JSON.parse(localStorage.getItem('microgrind_v2')) || {
+      theme: 'light',
+      level: 1,
+      eveningMin: 15,
+      streak: 0,
+      lastDate: null,
+      graceReady: true,
+      gear: { dumbbells: true, mat: true },
+      reminders: { desk: '14:30', evening: '19:30' },
+      habits: [
+        { id: 'water', label: 'Drink 2L of water', doneDate: null },
+        { id: 'read', label: 'Read 10 pages', doneDate: null },
+        { id: 'meditate', label: '5-minute calm meditation', doneDate: null },
+        { id: 'desk', label: 'Complete 1 desk mobility break', doneDate: null },
+        { id: 'sleep', label: 'Screens off by 10:30 PM', doneDate: null }
+      ]
+    };
+
+    let db = null;
+    let user = null;
+    let timerSec = 45;
+    let timerHandle = null;
+
+    function persist() {
+      localStorage.setItem('microgrind_v2', JSON.stringify(state));
+      pushCloud();
+    }
+
+    // Theme & Drawer
+    function applyTheme() {
+      const bark = state.theme === 'bark';
+      document.body.classList.toggle('bark-mode', bark);
+      document.getElementById('icon-moon').classList.toggle('hidden', bark);
+      document.getElementById('icon-sun').classList.toggle('hidden', !bark);
+      document.getElementById('meta-theme-color').setAttribute('content', bark ? '#161513' : '#F6F4EF');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'bark' : 'light';
+      applyTheme();
+      persist();
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('drawer-backdrop').classList.toggle('open', open);
+      document.getElementById('settings-drawer').classList.toggle('open', open);
+    }
+
+    // Streak & 1-Day Holiday Grace Logic
+    function checkStreak() {
+      if (!state.lastDate) return;
+      const diff = Math.round((new Date(todayISO()) - new Date(state.lastDate)) / 86400000);
+      if (diff === 2 && state.graceReady) {
+        document.getElementById('grace-pill').textContent = 'Grace Shield Used';
+        document.getElementById('streak-sub').textContent = 'Yesterday was forgiven. Complete one item today to hold your streak.';
+      } else if (diff > 2) {
+        state.streak = 0;
+        state.graceReady = true;
+      }
+    }
+
+    function logActivity() {
+      const today = todayISO();
+      if (state.lastDate !== today) {
+        const diff = state.lastDate ? Math.round((new Date(today) - new Date(state.lastDate)) / 86400000) : 1;
+        if (diff === 2 && state.graceReady) {
+          state.graceReady = false;
+        } else if (diff > 2) {
+          state.streak = 0;
+        }
+        state.streak += 1;
+        state.lastDate = today;
+        if (state.streak % 7 === 0) state.graceReady = true;
+      }
+      renderStats();
+    }
+
+    function renderStats() {
+      document.getElementById('streak-label').textContent = `${state.streak} Day Streak`;
+      document.getElementById('level-label').textContent = state.level;
+      document.getElementById('evening-badge').textContent = `Evening: ${state.eveningMin} min`;
+      document.getElementById('evening-sub').textContent = `${state.eveningMin} min • Strength + Flow`;
+      document.getElementById('grace-pill').textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
+    }
+
+    // Habits
+    function renderHabits() {
+      const today = todayISO();
+      const box = document.getElementById('habit-items');
+      let done = 0;
+      box.innerHTML = state.habits.map((h) => {
+        const checked = h.doneDate === today;
+        if (checked) done++;
+        return `
+          <div onclick="toggleHabit('${h.id}')" class="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition active:scale-[0.99]"
+               style="background: ${checked ? 'var(--accent-soft)' : 'var(--bg-subtle)'}; border-color: ${checked ? 'var(--accent)' : 'transparent'};">
+            <span class="text-xs font-medium ${checked ? 'line-through opacity-75' : ''}">${h.label}</span>
+            <span class="w-5 h-5 rounded-full flex items-center justify-center border"
+                  style="background: ${checked ? 'var(--accent)' : 'var(--bg-card)'}; border-color: ${checked ? 'var(--accent)' : 'var(--border-color)'}; color: #FFFFFF;">
+              ${checked ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            </span>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('habit-counter').textContent = `${done} / ${state.habits.length}`;
+    }
+
+    function toggleHabit(id) {
+      const today = todayISO();
+      const item = state.habits.find((h) => h.id === id);
+      if (!item) return;
+      item.doneDate = item.doneDate === today ? null : today;
+      if (item.doneDate === today) logActivity();
+      renderHabits();
+      persist();
+    }
+
+    function addHabit() {
+      const el = document.getElementById('habit-input');
+      const val = el.value.trim();
+      if (!val) return;
+      state.habits.push({ id: 'h_' + Date.now(), label: val, doneDate: null });
+      el.value = '';
+      renderHabits();
+      persist();
+    }
+
+    // Helper: pick N random unique elements
+    function pickRandom(arr, count) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, count);
+    }
+
+    // Workouts
+    function openSession(mode) {
+      activeMode = mode;
+      document.getElementById('session-accordion').classList.add('open');
+
+      const eligible = fullCatalog.filter((ex) => {
+        if (ex.gear.includes('dumbbells') && !state.gear.dumbbells) return false;
+        if (ex.gear.includes('mat') && !state.gear.mat) return false;
+        return true;
+      });
+
+      let list = [];
+      if (mode === 'desk') {
+        document.getElementById('session-tag').textContent = 'DESK ESCAPE • 5–8 MIN';
+        document.getElementById('session-heading').textContent = 'Thoracic & Hip Mobility Reset';
+        const deskPool = eligible.filter((e) => e.mode === 'desk');
+        list = pickRandom(deskPool, 3);
+      } else {
+        document.getElementById('session-tag').textContent = `EVENING SESSION • ${state.eveningMin} MIN`;
+        document.getElementById('session-heading').textContent = `Level ${state.level} Progressive Strength`;
+        // Repeat Anchor moves + fresh Wildcard moves from full 800+ DB
+        const anchors = eligible.filter((e) => e.tag.startsWith('Anchor'));
+        const wildcards = eligible.filter((e) => e.tag.startsWith('Wildcard'));
+        const selectedWildcards = pickRandom(wildcards, state.eveningMin >= 20 ? 2 : 1);
+        list = [...anchors, ...selectedWildcards];
+      }
+
+      document.getElementById('exercise-cards').innerHTML = list.map((ex) => {
+        const target = ex.base + (state.level - 1) * ex.inc;
+        const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' proper form')}`;
+        const safeId = ex.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+        return `
+          <div class="p-3.5 rounded-2xl border" style="background: var(--bg-main); border-color: var(--border-color);">
+            <div class="flex items-start justify-between gap-2 mb-1">
+              <div>
+                <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">${ex.tag}</div>
+                <h4 class="font-bold text-sm mt-0.5">${ex.name}</h4>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent);">${target} ${ex.unit}</span>
+            </div>
+
+            <div class="studio-stage my-2.5" id="stage-${safeId}">
+              <img src="${ex.imgA}" alt="${ex.name} Start" class="frame-a" loading="lazy" />
+              <img src="${ex.imgB}" alt="${ex.name} Peak" class="frame-b" loading="lazy" />
+            </div>
+
+            <div class="flex items-center justify-between mb-2">
+              <button onclick="toggleSplit('${safeId}', this)" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);">
+                Split Frames
+              </button>
+              <a href="${ytUrl}" target="_blank" rel="noopener" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-warm-soft); color: var(--accent-warm);">
+                HD Video Form ↗
+              </a>
+            </div>
+
+            <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${ex.cue}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function shuffleSession() {
+      openSession(activeMode);
+    }
+
+    function toggleSplit(id, btn) {
+      const stage = document.getElementById(`stage-${id}`);
+      const split = stage.classList.toggle('split-view');
+      btn.textContent = split ? 'Smooth Motion' : 'Split Frames';
+    }
+
+    function closeSession() {
+      document.getElementById('session-accordion').classList.remove('open');
+    }
+
+    function finishSession(effort) {
+      logActivity();
+      if (effort === 'easy') {
+        state.level += 1;
+        state.eveningMin = Math.min(40, state.eveningMin + 2);
+      }
+      const deskHabit = state.habits.find((h) => h.id === 'desk');
+      if (deskHabit && !deskHabit.doneDate) deskHabit.doneDate = todayISO();
+
+      renderStats();
+      renderHabits();
+      persist();
+      closeSession();
+      refreshWit(effort === 'easy'
+        ? `Progressed to Level ${state.level}. Evening target is now ${state.eveningMin} minutes.`
+        : `Session logged. Continuity held at ${state.streak} days.`);
+    }
+
+    // Timer
+    function setTimer(s) {
+      clearInterval(timerHandle);
+      timerHandle = null;
+      timerSec = s;
+      document.getElementById('timer-btn').textContent = 'Start';
+      renderTimer();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timer-btn');
+      if (timerHandle) {
+        clearInterval(timerHandle);
+        timerHandle = null;
+        btn.textContent = 'Resume';
+      } else {
+        btn.textContent = 'Pause';
+        timerHandle = setInterval(() => {
+          if (timerSec > 0) {
+            timerSec--;
+            renderTimer();
+          } else {
+            clearInterval(timerHandle);
+            timerHandle = null;
+            btn.textContent = 'Done';
+          }
+        }, 1000);
+      }
+    }
+
+    function renderTimer() {
+      const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+      const s = String(timerSec % 60).padStart(2, '0');
+      document.getElementById('timer-readout').textContent = `${m}:${s}`;
+    }
+
+    // Wit Engine
+    async function refreshWit(custom) {
+      const el = document.getElementById('wit-line');
+      if (custom) {
+        el.textContent = custom;
+        return;
+      }
+      const key = localStorage.getItem('mg_gemini_key');
+      if (key) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `Write one witty, grounded, dry-humor one-liner (under 15 words, no emojis) for someone working at a desk all day with a ${state.streak}-day workout streak.` }] }]
+            })
+          });
+          const data = await res.json();
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) {
+            el.textContent = txt.replace(/^["']|["']$/g, '').trim();
+            return;
+          }
+        } catch (e) {}
+      }
+      el.textContent = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
+    }
+
+    // Settings Controls
+    function updateGear() {
+      state.gear.dumbbells = document.getElementById('cfg-dumbbells').checked;
+      state.gear.mat = document.getElementById('cfg-mat').checked;
+      persist();
+    }
+
+    function updateReminders() {
+      state.reminders.desk = document.getElementById('cfg-desk-time').value;
+      state.reminders.evening = document.getElementById('cfg-evening-time').value;
+      persist();
+    }
+
+    async function enableNotifications() {
+      if (!('Notification' in window)) return;
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') triggerNotification();
+    }
+
+    function triggerNotification() {
+      if (Notification.permission !== 'granted') {
+        enableNotifications();
+        return;
+      }
+      const body = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
+      navigator.serviceWorker.ready.then((reg) => {
+        reg.showNotification('MicroGrind', { body, vibrate: [100, 50, 100] });
+      });
+    }
+
+    setInterval(() => {
+      if (Notification.permission !== 'granted') return;
+      const d = new Date();
+      const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const flag = `mg_alert_${todayISO()}_${hhmm}`;
+      if (localStorage.getItem(flag)) return;
+      if (hhmm === state.reminders.desk || hhmm === state.reminders.evening) {
+        localStorage.setItem(flag, '1');
+        triggerNotification();
+      }
+    }, 30000);
+
+    // Firebase Sync
+    function initCloud() {
+      const raw = localStorage.getItem('mg_fb_config');
+      if (!raw) return;
+      try {
+        const clean = raw.replace(/const\s+firebaseConfig\s*=\s*/, '').replace(/;$/, '').trim();
+        const cfg = (new Function('return ' + clean))();
+        if (!firebase.apps.length) firebase.initializeApp(cfg);
+        db = firebase.firestore();
+
+        firebase.auth().onAuthStateChanged(async (u) => {
+          user = u;
+          const badge = document.getElementById('sync-status');
+          if (u) {
+            badge.textContent = 'Synced';
+            document.getElementById('signin-btn').classList.add('hidden');
+            document.getElementById('user-card').classList.remove('hidden');
+            document.getElementById('user-name').textContent = u.displayName || 'Account';
+            document.getElementById('user-email').textContent = u.email;
+
+            const snap = await db.collection('users').doc(u.uid).get();
+            if (snap.exists && snap.data().state) {
+              state = { ...state, ...snap.data().state };
+              localStorage.setItem('microgrind_v2', JSON.stringify(state));
+              applyTheme();
+              renderStats();
+              renderHabits();
+            } else {
+              pushCloud();
+            }
+          } else {
+            badge.textContent = 'Local';
+            document.getElementById('signin-btn').classList.remove('hidden');
+            document.getElementById('user-card').classList.add('hidden');
+          }
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function pushCloud() {
+      if (!db || !user) return;
+      try {
+        await db.collection('users').doc(user.uid).set({
+          state,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      } catch (e) {}
+    }
+
+    function saveCloudKeys() {
+      const c = document.getElementById('cfg-fb-json').value.trim();
+      const v = document.getElementById('cfg-vapid').value.trim();
+      if (c) localStorage.setItem('mg_fb_config', c);
+      if (v) localStorage.setItem('mg_vapid', v);
+      location.reload();
+    }
+
+    function signInCloud() {
+      if (!firebase.apps.length) {
+        alert('Open "Configure Firebase & VAPID Keys" below and save your config first.');
+        return;
+      }
+      firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => alert(e.message));
+    }
+
+    function signOutCloud() {
+      firebase.auth().signOut();
+    }
+
+    function saveGemini() {
+      localStorage.setItem('mg_gemini_key', document.getElementById('cfg-gemini').value.trim());
+      refreshWit();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `microgrind-${todayISO()}.json`;
+      a.click();
+    }
+
+    // Boot
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+
+    document.getElementById('cfg-dumbbells').checked = state.gear.dumbbells;
+    document.getElementById('cfg-mat').checked = state.gear.mat;
+    document.getElementById('cfg-desk-time').value = state.reminders.desk;
+    document.getElementById('cfg-evening-time').value = state.reminders.evening;
+    document.getElementById('cfg-fb-json').value = localStorage.getItem('mg_fb_config') || '';
+    document.getElementById('cfg-vapid').value = localStorage.getItem('mg_vapid') || '';
+    document.getElementById('cfg-gemini').value = localStorage.getItem('mg_gemini_key') || '';
+
+    applyTheme();
+    checkStreak();
+    renderStats();
+    renderHabits();
+    refreshWit();
+    loadExerciseCatalog();
+    initCloud();
+  </script>
+</body>
+</html>
+```
+
+With this `index.html` plus `manifest.json`, `sw.js`, and `firebase-messaging-sw.js`, your PWA now pulls from the full 800+ open-source exercise library while keeping your core Anchor movements progressive. Let me know once it's live on GitHub Pages!
+
+---
+
+Now, the user says:
+"downloading the files rename them. just give me a zip with all final files"
+
+Let's write a Python script using `google:ds_python_interpreter` to create `microgrind-pwa.zip` containing the exact 4 files (`index.html`, `manifest.json`, `sw.js`, `firebase-messaging-sw.js`) with their exact filenames in the root of the ZIP archive!
+Let's make sure the script runs cleanly and prints the file tag / saves `microgrind-pwa.zip` in the current working directory.
+
+Let's execute the Python code now.
