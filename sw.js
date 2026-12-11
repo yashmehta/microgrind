@@ -1,5 +1,5 @@
-const CACHE_NAME = 'microgrind-v2';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'microgrind-v3';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
