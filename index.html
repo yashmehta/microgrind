@@ -271,22 +271,56 @@
       </div>
     </section>
 
-    <!-- Daily Habits Stack -->
-    <section class="card">
+    <!-- Daily Habits & Challenges -->
+    <section class="card mb-3">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Daily Atomic Habits</h2>
-          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Consistent baseline routines</p>
+          <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Daily Habits</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Build your baseline, one day at a time</p>
         </div>
-        <span id="habit-counter" class="text-xs font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">0 / 5</span>
+        <span id="habit-counter" class="text-xs font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">0 / 0</span>
       </div>
 
-      <div id="habit-items" class="space-y-2"></div>
+      <div id="habit-cards" class="space-y-2 mb-3"></div>
 
-      <div class="mt-3 flex gap-2">
-        <input id="habit-input" type="text" placeholder="Add a daily habit (e.g., 5 min Dutch practice)..." class="flex-1 text-xs px-3.5 py-2.5 rounded-full border outline-none" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
-        <button onclick="addHabit()" class="btn-pill px-4 py-2 text-xs text-white" style="background: var(--accent);">Add</button>
+      <button onclick="toggleAddHabitForm()" id="add-habit-btn" class="w-full btn-pill py-2.5 text-xs flex items-center justify-center gap-1.5" style="background: var(--bg-subtle); color: var(--text-secondary);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Habit or Challenge
+      </button>
+
+      <div id="add-habit-form" class="hidden mt-3 p-3.5 rounded-2xl space-y-3" style="background: var(--bg-subtle);">
+        <input id="new-habit-label" type="text" placeholder="What's the habit?" onkeydown="if(event.key==='Enter') addNewHabit()" class="w-full text-xs px-3.5 py-2.5 rounded-xl border outline-none" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);" />
+        <div class="flex gap-2">
+          <button onclick="setNewHabitType('daily')" id="type-btn-daily" class="flex-1 py-2 text-xs rounded-xl font-semibold transition" style="background: var(--accent); color: #fff;">Daily</button>
+          <button onclick="setNewHabitType('challenge')" id="type-btn-challenge" class="flex-1 py-2 text-xs rounded-xl font-semibold transition" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">Challenge</button>
+        </div>
+        <div id="challenge-config" class="hidden space-y-2">
+          <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Duration</div>
+          <div class="flex gap-1.5">
+            <button onclick="setChallengeDays(7)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="7" style="background: var(--accent); color: #fff;">7 days</button>
+            <button onclick="setChallengeDays(14)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="14" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">14 days</button>
+            <button onclick="setChallengeDays(21)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="21" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">21 days</button>
+            <button onclick="setChallengeDays(30)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="30" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">30 days</button>
+          </div>
+          <input id="new-challenge-task" type="text" placeholder="Daily task (e.g. 50 sit-ups)" class="w-full text-xs px-3.5 py-2.5 rounded-xl border outline-none" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="toggleAddHabitForm(true)" class="flex-1 btn-pill py-2.5 text-xs" style="background: var(--bg-card); color: var(--text-secondary);">Cancel</button>
+          <button onclick="addNewHabit()" class="flex-1 btn-pill py-2.5 text-xs text-white" style="background: var(--accent);">Add</button>
+        </div>
       </div>
+    </section>
+
+    <!-- Trophy Cabinet -->
+    <section id="trophy-cabinet" class="card hidden mb-3">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Trophy Cabinet</h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Completed challenges</p>
+        </div>
+        <span class="text-base">🏆</span>
+      </div>
+      <div id="trophy-cards" class="space-y-2"></div>
     </section>
   </div>
 
@@ -697,16 +731,26 @@
       reminders: { desk: '14:30', evening: '19:30' },
       todayRoutine: { date: null, desk: null, evening: null },
       habits: [
-        { id: 'water', label: 'Drink 2L of water', doneDate: null },
-        { id: 'read', label: 'Read 10 pages', doneDate: null },
-        { id: 'meditate', label: '5-minute calm meditation', doneDate: null },
-        { id: 'desk', label: 'Complete 1 desk mobility break', doneDate: null },
-        { id: 'sleep', label: 'Screens off by 10:30 PM', doneDate: null }
+        { id: 'water', label: 'Drink 2L of water', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+        { id: 'read', label: 'Read 10 pages', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+        { id: 'meditate', label: '5-minute calm meditation', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+        { id: 'desk', label: 'Complete 1 desk mobility break', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+        { id: 'sleep', label: 'Screens off by 10:30 PM', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false }
       ]
     };
 
     if (!state.weights) state.weights = {};
     if (!state.todayRoutine) state.todayRoutine = { date: null, desk: null, evening: null };
+    // Migrate old doneDate-per-habit to new doneDates array format
+    if (state.habits && state.habits.length && !('type' in state.habits[0])) {
+      state.habits = state.habits.map(h => ({
+        id: h.id, label: h.label, type: 'daily',
+        doneDates: h.doneDate ? [h.doneDate] : [], streak: 0, completedAt: null, archived: false
+      }));
+    }
+
+    let newHabitType = 'daily';
+    let newChallengeDays = 7;
 
     let db = null;
     let user = null;
@@ -784,49 +828,204 @@
     }
 
     // Habits
-    function renderHabits() {
+    function dateOffset(isoDate, days) {
+      const d = new Date(isoDate + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function computeHabitStreak(h) {
       const today = todayISO();
-      const box = document.getElementById('habit-items');
-      let done = 0;
-      box.innerHTML = state.habits.map((h) => {
-        const checked = h.doneDate === today;
-        const isPending = h.id === pendingDeleteId;
-        if (checked && !isPending) done++;
-        return `
-          <div onclick="toggleHabit('${h.id}')" class="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition active:scale-[0.99]"
-               style="background: ${checked && !isPending ? 'var(--accent-soft)' : 'var(--bg-subtle)'}; border-color: ${checked && !isPending ? 'var(--accent)' : 'transparent'}; opacity: ${isPending ? '0.4' : '1'};">
-            <span class="text-xs font-medium ${checked ? 'line-through opacity-75' : ''}">${h.label}</span>
-            <div class="flex items-center gap-2 shrink-0">
-              <button onclick="event.stopPropagation(); deleteHabit('${h.id}')" class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold opacity-30 active:opacity-100" style="color: var(--text-secondary);">×</button>
-              <span class="w-5 h-5 rounded-full flex items-center justify-center border"
-                    style="background: ${checked ? 'var(--accent)' : 'var(--bg-card)'}; border-color: ${checked ? 'var(--accent)' : 'var(--border-color)'}; color: #FFFFFF;">
-                ${checked ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
-              </span>
+      const yesterday = dateOffset(today, -1);
+      const sorted = [...(h.doneDates || [])].sort().reverse();
+      if (!sorted.length || (sorted[0] !== today && sorted[0] !== yesterday)) return 0;
+      let streak = 0, cur = sorted[0];
+      for (const d of sorted) {
+        if (d === cur) { streak++; cur = dateOffset(cur, -1); }
+        else break;
+      }
+      return streak;
+    }
+
+    function checkChallengeResets() {
+      const today = todayISO();
+      let changed = false;
+      for (const h of state.habits) {
+        if (h.type !== 'challenge' || !h.startDate || h.completedAt || h.archived) continue;
+        let misses = 0, cur = h.startDate, reset = false;
+        while (cur < today) {
+          if ((h.doneDates || []).includes(cur)) { misses = 0; }
+          else if (++misses >= 2) { reset = true; break; }
+          cur = dateOffset(cur, 1);
+        }
+        if (reset) { h.startDate = today; h.doneDates = []; h.streak = 0; changed = true; }
+      }
+      if (changed) persist();
+    }
+
+    function archiveCompletedChallenges() {
+      let changed = false;
+      const now = Date.now();
+      for (const h of state.habits) {
+        if (!h.completedAt || h.archived) continue;
+        if ((now - new Date(h.completedAt).getTime()) >= 86400000) { h.archived = true; changed = true; }
+      }
+      if (changed) persist();
+    }
+
+    function toggleAddHabitForm(forceClose) {
+      const form = document.getElementById('add-habit-form');
+      const isOpen = !form.classList.contains('hidden');
+      if (forceClose === true || isOpen) {
+        form.classList.add('hidden');
+      } else {
+        form.classList.remove('hidden');
+        setTimeout(() => document.getElementById('new-habit-label').focus(), 50);
+      }
+    }
+
+    function setNewHabitType(type) {
+      newHabitType = type;
+      document.getElementById('challenge-config').classList.toggle('hidden', type !== 'challenge');
+      const on = 'background: var(--accent); color: #fff; border: none;';
+      const off = 'background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);';
+      document.getElementById('type-btn-daily').style.cssText = type === 'daily' ? on : off;
+      document.getElementById('type-btn-challenge').style.cssText = type === 'challenge' ? on : off;
+    }
+
+    function setChallengeDays(n) {
+      newChallengeDays = n;
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        const sel = parseInt(btn.dataset.days) === n;
+        btn.style.cssText = sel
+          ? 'background: var(--accent); color: #fff; border: none;'
+          : 'background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);';
+      });
+    }
+
+    function addNewHabit() {
+      const label = document.getElementById('new-habit-label').value.trim();
+      if (!label) return;
+      const habit = { id: 'h_' + Date.now(), label, type: newHabitType, doneDates: [], streak: 0, completedAt: null, archived: false };
+      if (newHabitType === 'challenge') {
+        habit.challengeDays = newChallengeDays;
+        habit.challengeTask = (document.getElementById('new-challenge-task').value || '').trim() || null;
+        habit.startDate = todayISO();
+      }
+      state.habits.push(habit);
+      document.getElementById('new-habit-label').value = '';
+      const ctEl = document.getElementById('new-challenge-task');
+      if (ctEl) ctEl.value = '';
+      toggleAddHabitForm(true);
+      newHabitType = 'daily';
+      newChallengeDays = 7;
+      renderHabitCards();
+      renderTrophyCabinet();
+      persist();
+    }
+
+    function toggleHabitDone(id) {
+      const today = todayISO();
+      const h = state.habits.find(h => h.id === id);
+      if (!h || h.completedAt || h.archived) return;
+      const alreadyDone = (h.doneDates || []).includes(today);
+      if (alreadyDone) {
+        h.doneDates = h.doneDates.filter(d => d !== today);
+      } else {
+        if (!h.doneDates) h.doneDates = [];
+        h.doneDates.push(today);
+        logActivity();
+        if (h.type === 'challenge' && h.doneDates.length >= h.challengeDays) {
+          h.completedAt = new Date().toISOString();
+        }
+      }
+      h.streak = computeHabitStreak(h);
+      renderHabitCards();
+      renderTrophyCabinet();
+      persist();
+    }
+
+    function renderDailyCard(h, isDone, isPending) {
+      const streak = h.streak || 0;
+      const streakLabel = streak > 0 ? ` &middot; 🔥 ${streak}d` : '';
+      return `<div class="p-3 rounded-xl flex items-center gap-3 transition" style="background: ${isDone && !isPending ? 'var(--accent-soft)' : 'var(--bg-subtle)'}; opacity: ${isPending ? '0.4' : '1'}; outline: 1.5px solid ${isDone && !isPending ? 'var(--accent)' : 'transparent'};">
+        <button onclick="toggleHabitDone('${h.id}')" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition" style="background: ${isDone ? 'var(--accent)' : 'var(--bg-card)'}; border: 1.5px solid ${isDone ? 'var(--accent)' : 'var(--border-color)'}; color: #fff;">
+          ${isDone ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+        </button>
+        <div class="flex-1 min-w-0">
+          <div class="text-xs font-semibold truncate${isDone ? ' line-through opacity-60' : ''}">${h.label}</div>
+          <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">Daily${streakLabel}</div>
+        </div>
+        <button onclick="event.stopPropagation(); deleteHabit('${h.id}')" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-25 hover:opacity-80 shrink-0" style="color: var(--text-secondary);">×</button>
+      </div>`;
+    }
+
+    function renderChallengeCard(h, isDone, isPending) {
+      if (h.completedAt) {
+        const hoursLeft = Math.max(0, Math.ceil(24 - (Date.now() - new Date(h.completedAt).getTime()) / 3600000));
+        return `<div class="p-3 rounded-xl" style="background: var(--accent-soft); outline: 1.5px solid var(--accent);">
+          <div class="flex items-center gap-2">
+            <span class="text-base shrink-0">🎉</span>
+            <div>
+              <div class="text-xs font-bold">${h.label}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${h.challengeDays}-day challenge complete &middot; moving to cabinet in ${hoursLeft}h</div>
             </div>
           </div>
-        `;
-      }).join('');
-      document.getElementById('habit-counter').textContent = `${done} / ${state.habits.length}`;
+        </div>`;
+      }
+      const doneCount = (h.doneDates || []).length;
+      const pct = Math.round((doneCount / (h.challengeDays || 1)) * 100);
+      const taskLabel = h.challengeTask ? ` &middot; ${h.challengeTask}` : '';
+      return `<div class="p-3 rounded-xl" style="background: var(--bg-subtle); opacity: ${isPending ? '0.4' : '1'};">
+        <div class="flex items-start justify-between mb-1.5">
+          <div class="flex-1 min-w-0">
+            <div class="text-xs font-semibold truncate">${h.label}</div>
+            <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${h.challengeDays}-day challenge${taskLabel}</div>
+          </div>
+          <button onclick="event.stopPropagation(); deleteHabit('${h.id}')" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-25 hover:opacity-80 shrink-0 ml-2" style="color: var(--text-secondary);">×</button>
+        </div>
+        <div class="relative h-1.5 rounded-full mb-2 overflow-hidden" style="background: var(--border-color);">
+          <div class="h-full rounded-full" style="background: var(--accent); width: ${pct}%;"></div>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-medium" style="color: var(--text-secondary);">Day ${doneCount} of ${h.challengeDays}</span>
+          <button onclick="toggleHabitDone('${h.id}')" class="text-xs font-semibold px-3 py-1 rounded-full transition" style="background: ${isDone ? 'var(--accent)' : 'var(--bg-card)'}; color: ${isDone ? '#fff' : 'var(--text-primary)'}; border: 1px solid ${isDone ? 'var(--accent)' : 'var(--border-color)'};">${isDone ? '✓ Done today' : 'Mark done'}</button>
+        </div>
+      </div>`;
     }
 
-    function toggleHabit(id) {
+    function renderHabitCards() {
       const today = todayISO();
-      const item = state.habits.find((h) => h.id === id);
-      if (!item) return;
-      item.doneDate = item.doneDate === today ? null : today;
-      if (item.doneDate === today) logActivity();
-      renderHabits();
-      persist();
+      const box = document.getElementById('habit-cards');
+      if (!box) return;
+      const active = state.habits.filter(h => !h.archived);
+      let done = 0, total = 0;
+      box.innerHTML = active.map(h => {
+        const isDone = (h.doneDates || []).includes(today);
+        const isPending = h.id === pendingDeleteId;
+        if (!h.completedAt) total++;
+        if (isDone && !isPending && !h.completedAt) done++;
+        return h.type === 'challenge' ? renderChallengeCard(h, isDone, isPending) : renderDailyCard(h, isDone, isPending);
+      }).join('');
+      document.getElementById('habit-counter').textContent = `${done} / ${total}`;
     }
 
-    function addHabit() {
-      const el = document.getElementById('habit-input');
-      const val = el.value.trim();
-      if (!val) return;
-      state.habits.push({ id: 'h_' + Date.now(), label: val, doneDate: null });
-      el.value = '';
-      renderHabits();
-      persist();
+    function renderTrophyCabinet() {
+      const trophies = state.habits.filter(h => h.archived);
+      const section = document.getElementById('trophy-cabinet');
+      if (!section) return;
+      if (!trophies.length) { section.classList.add('hidden'); return; }
+      section.classList.remove('hidden');
+      document.getElementById('trophy-cards').innerHTML = trophies.map(h => {
+        const when = new Date(h.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+        return `<div class="p-3 rounded-xl flex items-center gap-3" style="background: var(--bg-subtle);">
+          <span class="text-xl shrink-0">🏆</span>
+          <div class="flex-1 min-w-0">
+            <div class="text-xs font-semibold truncate">${h.label}</div>
+            <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${h.challengeDays}-day challenge &middot; Completed ${when}</div>
+          </div>
+        </div>`;
+      }).join('');
     }
 
     let pendingDeleteId = null;
@@ -841,7 +1040,7 @@
         }
       }
       pendingDeleteId = id;
-      renderHabits();
+      renderHabitCards();
       const toast = document.getElementById('undo-toast');
       toast.style.display = 'flex';
       pendingDeleteTimer = setTimeout(() => {
@@ -849,7 +1048,7 @@
         pendingDeleteId = null;
         pendingDeleteTimer = null;
         toast.style.display = 'none';
-        renderHabits();
+        renderHabitCards();
         persist();
       }, 3500);
     }
@@ -859,7 +1058,7 @@
       pendingDeleteId = null;
       pendingDeleteTimer = null;
       document.getElementById('undo-toast').style.display = 'none';
-      renderHabits();
+      renderHabitCards();
     }
 
     // Helper: pick N random unique elements
@@ -1053,10 +1252,15 @@
         state.eveningMin = Math.min(40, state.eveningMin + 2);
       }
       const deskHabit = state.habits.find((h) => h.id === 'desk');
-      if (deskHabit && !deskHabit.doneDate) deskHabit.doneDate = todayISO();
+      if (deskHabit && !(deskHabit.doneDates || []).includes(todayISO())) {
+        if (!deskHabit.doneDates) deskHabit.doneDates = [];
+        deskHabit.doneDates.push(todayISO());
+        deskHabit.streak = computeHabitStreak(deskHabit);
+      }
 
       renderStats();
-      renderHabits();
+      renderHabitCards();
+      renderTrophyCabinet();
       persist();
       closeSession();
       refreshWit(effort === 'easy'
@@ -1277,10 +1481,20 @@
             const snap = await db.collection('users').doc(u.uid).get();
             if (snap.exists && snap.data().state) {
               state = { ...state, ...snap.data().state };
+              // Migrate if synced data is in old format
+              if (state.habits && state.habits.length && !('type' in state.habits[0])) {
+                state.habits = state.habits.map(h => ({
+                  id: h.id, label: h.label, type: 'daily',
+                  doneDates: h.doneDate ? [h.doneDate] : [], streak: 0, completedAt: null, archived: false
+                }));
+              }
               localStorage.setItem('microgrind_v2', JSON.stringify(state));
               applyTheme();
               renderStats();
-              renderHabits();
+              checkChallengeResets();
+              archiveCompletedChallenges();
+              renderHabitCards();
+              renderTrophyCabinet();
             } else {
               pushCloud();
             }
@@ -1352,8 +1566,11 @@
 
     applyTheme();
     checkStreak();
+    checkChallengeResets();
+    archiveCompletedChallenges();
     renderStats();
-    renderHabits();
+    renderHabitCards();
+    renderTrophyCabinet();
     refreshWit();
     loadExerciseCatalog();
     initCloud();
