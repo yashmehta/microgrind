@@ -713,6 +713,7 @@
     let timerSec = 45;
     let lastTimerDuration = 45;
     let timerHandle = null;
+    let activeList = [];
 
     function persist() {
       localStorage.setItem('microgrind_v2', JSON.stringify(state));
@@ -918,6 +919,11 @@
       state.todayRoutine[mode] = list.map((e) => e.id);
       persist();
 
+      activeList = list;
+      renderExerciseCards(list);
+    }
+
+    function renderExerciseCards(list) {
       document.getElementById('exercise-cards').innerHTML = list.map((ex) => {
         const target = ex.base + (state.level - 1) * ex.inc;
         const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' proper form')}`;
@@ -930,6 +936,11 @@
             <span id="weight-val-${safeId}" class="text-xs font-semibold tabular-nums px-2" style="color: var(--accent);">${w} kg</span>
             <button onclick="setWeight('${safeId}', 2.5)" class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">+</button>
           </div>` : '';
+        const isSwappable = activeMode === 'desk' || ex.tag.startsWith('Wildcard');
+        const swapBtn = isSwappable ? `
+          <button onclick="swapExercise('${ex.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);" title="Swap this exercise">
+            ↺ Swap
+          </button>` : '';
         return `
           <div class="p-3.5 rounded-2xl border" style="background: var(--bg-main); border-color: var(--border-color);">
             <div class="flex items-start justify-between gap-2 mb-1">
@@ -947,9 +958,12 @@
             </div>
 
             <div class="flex items-center justify-between mb-2">
-              <button id="split-${safeId}" onclick="toggleSplit('${safeId}', this)" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);">
-                Split Frames
-              </button>
+              <div class="flex items-center gap-1.5">
+                <button id="split-${safeId}" onclick="toggleSplit('${safeId}', this)" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);">
+                  Split Frames
+                </button>
+                ${swapBtn}
+              </div>
               <a href="${ytUrl}" target="_blank" rel="noopener" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-warm-soft); color: var(--accent-warm);">
                 HD Video Form ↗
               </a>
@@ -975,6 +989,34 @@
 
     function shuffleSession() {
       openSession(activeMode, true);
+    }
+
+    function swapExercise(exId) {
+      const today = todayISO();
+      const eligible = fullCatalog.filter((ex) => {
+        if (ex.gear.includes('dumbbells') && !state.gear.dumbbells) return false;
+        if (ex.gear.includes('mat') && !state.gear.mat) return false;
+        return true;
+      });
+
+      const idx = activeList.findIndex((e) => e.id === exId);
+      if (idx === -1) return;
+
+      const currentIds = new Set(activeList.map((e) => e.id));
+      const pool = activeMode === 'desk'
+        ? eligible.filter((e) => e.mode === 'desk' && !currentIds.has(e.id))
+        : eligible.filter((e) => e.tag.startsWith('Wildcard') && !currentIds.has(e.id));
+
+      if (pool.length === 0) return;
+
+      activeList[idx] = pickRandom(pool, 1)[0];
+
+      if (!state.todayRoutine || state.todayRoutine.date !== today) {
+        state.todayRoutine = { date: today, desk: null, evening: null };
+      }
+      state.todayRoutine[activeMode] = activeList.map((e) => e.id);
+      persist();
+      renderExerciseCards(activeList);
     }
 
     function toggleSplit(id, btn) {
