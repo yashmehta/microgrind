@@ -113,14 +113,18 @@ async function main() {
     const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(now);
     console.log(`[${doc.id}] tz=${timezone} local=${localHHMM} desk=${state.reminders.desk} evening=${state.reminders.evening}`);
 
-    const types = [];
-    if (withinWindow(localHHMM, state.reminders.desk)) types.push('desk');
-    if (withinWindow(localHHMM, state.reminders.evening)) types.push('evening');
-    if (types.length === 0) console.log(`[${doc.id}] no window match`);
+    const deskTimes = Array.isArray(state.reminders?.desk) ? state.reminders.desk : [state.reminders?.desk].filter(Boolean);
+    const eveningTimes = Array.isArray(state.reminders?.evening) ? state.reminders.evening : [state.reminders?.evening].filter(Boolean);
+    const slots = [
+      ...deskTimes.map(t => ({ type: 'desk', time: t })),
+      ...eveningTimes.map(t => ({ type: 'evening', time: t })),
+    ].filter(s => withinWindow(localHHMM, s.time));
 
-    for (const type of types) {
-      const sentKey = `sent_${todayKey}_${type}`;
-      if (data[sentKey]) { console.log(`[${doc.id}] already sent ${type} today`); continue; }
+    if (slots.length === 0) console.log(`[${doc.id}] no window match`);
+
+    for (const { type, time } of slots) {
+      const sentKey = `sent_${todayKey}_${type}_${time.replace(':', '')}`;
+      if (data[sentKey]) { console.log(`[${doc.id}] already sent ${type} ${time} today`); continue; }
 
       const body = type === 'desk' ? pick(DESK_LINES) : pick(EVENING_LINES);
 
