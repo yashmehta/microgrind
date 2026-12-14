@@ -89,7 +89,7 @@ function getLocalHHMM(date, timezone) {
   return `${h === '24' ? '00' : h}:${m}`;
 }
 
-function withinWindow(localHHMM, reminderHHMM, windowMin = 5) {
+function withinWindow(localHHMM, reminderHHMM, windowMin = 16) {
   const toMin = t => parseInt(t.split(':')[0]) * 60 + parseInt(t.split(':')[1]);
   const diff = toMin(localHHMM) - toMin(reminderHHMM);
   return diff >= 0 && diff < windowMin;
