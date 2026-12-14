@@ -192,6 +192,9 @@
           <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
+        <button onclick="toggleTrophy(true)" title="Trophy Cabinet" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        </button>
         <button onclick="toggleDrawer(true)" title="Settings" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
@@ -317,17 +320,6 @@
       </div>
     </section>
 
-    <!-- Trophy Cabinet -->
-    <section id="trophy-cabinet" class="card mb-3">
-      <div class="flex items-center justify-between mb-3">
-        <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Trophy Cabinet</h2>
-          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">Completed challenges</p>
-        </div>
-        <span class="text-base">🏆</span>
-      </div>
-      <div id="trophy-cards" class="space-y-2"></div>
-    </section>
   </div>
 
   <!-- Fixed-bottom Session Timer (shown when session is open) -->
@@ -353,7 +345,22 @@
   </div>
 
   <!-- Slide-Over Unified Settings Drawer -->
-  <div id="drawer-backdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeAllDrawers()"></div>
+
+  <!-- Trophy Cabinet Drawer -->
+  <aside id="trophy-drawer" class="drawer-panel">
+    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
+      <div>
+        <h2 class="text-base font-bold">Trophy Cabinet</h2>
+        <p class="text-xs" style="color: var(--text-secondary);">Your completed challenges</p>
+      </div>
+      <button onclick="toggleTrophy(false)" class="w-8 h-8 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="trophy-cards" class="space-y-2"></div>
+  </aside>
+
   <aside id="settings-drawer" class="drawer-panel">
     <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
       <div>
@@ -797,9 +804,22 @@
       persist();
     }
 
+    function closeAllDrawers() {
+      document.getElementById('drawer-backdrop').classList.remove('open');
+      document.getElementById('settings-drawer').classList.remove('open');
+      document.getElementById('trophy-drawer').classList.remove('open');
+    }
+
     function toggleDrawer(open) {
+      if (open) closeAllDrawers();
       document.getElementById('drawer-backdrop').classList.toggle('open', open);
       document.getElementById('settings-drawer').classList.toggle('open', open);
+    }
+
+    function toggleTrophy(open) {
+      if (open) { closeAllDrawers(); renderTrophyCabinet(); }
+      document.getElementById('drawer-backdrop').classList.toggle('open', open);
+      document.getElementById('trophy-drawer').classList.toggle('open', open);
     }
 
     // Streak & 1-Day Holiday Grace Logic
@@ -1055,13 +1075,11 @@
 
     function renderTrophyCabinet() {
       const trophies = state.habits.filter(h => h.archived);
-      const section = document.getElementById('trophy-cabinet');
-      if (!section) return;
-      section.classList.remove('hidden');
       const box = document.getElementById('trophy-cards');
+      if (!box) return;
       if (!trophies.length) {
-        box.innerHTML = `<div class="text-center py-4" style="color: var(--text-secondary);">
-          <div class="text-2xl mb-1">🏆</div>
+        box.innerHTML = `<div class="text-center py-8" style="color: var(--text-secondary);">
+          <div class="text-4xl mb-2">🏆</div>
           <div class="text-xs">Complete a challenge to earn your first trophy</div>
         </div>`;
         return;
