@@ -318,7 +318,7 @@
     </section>
 
     <!-- Trophy Cabinet -->
-    <section id="trophy-cabinet" class="card hidden mb-3">
+    <section id="trophy-cabinet" class="card mb-3">
       <div class="flex items-center justify-between mb-3">
         <div>
           <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Trophy Cabinet</h2>
@@ -1057,9 +1057,16 @@
       const trophies = state.habits.filter(h => h.archived);
       const section = document.getElementById('trophy-cabinet');
       if (!section) return;
-      if (!trophies.length) { section.classList.add('hidden'); return; }
       section.classList.remove('hidden');
-      document.getElementById('trophy-cards').innerHTML = trophies.map(h => {
+      const box = document.getElementById('trophy-cards');
+      if (!trophies.length) {
+        box.innerHTML = `<div class="text-center py-4" style="color: var(--text-secondary);">
+          <div class="text-2xl mb-1">🏆</div>
+          <div class="text-xs">Complete a challenge to earn your first trophy</div>
+        </div>`;
+        return;
+      }
+      box.innerHTML = trophies.map(h => {
         const when = new Date(h.completedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
         return `<div class="p-3 rounded-xl flex items-center gap-3" style="background: var(--bg-subtle);">
           <span class="text-xl shrink-0">🏆</span>
