@@ -104,18 +104,23 @@ async function main() {
   for (const doc of usersSnap.docs) {
     const data = doc.data();
     const { fcmToken, timezone, state } = data;
-    if (!fcmToken || !timezone || !state?.reminders) continue;
+
+    if (!fcmToken) { console.log(`[${doc.id}] SKIP: no fcmToken`); continue; }
+    if (!timezone) { console.log(`[${doc.id}] SKIP: no timezone`); continue; }
+    if (!state?.reminders) { console.log(`[${doc.id}] SKIP: no state.reminders`); continue; }
 
     const localHHMM = getLocalHHMM(now, timezone);
     const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(now);
+    console.log(`[${doc.id}] tz=${timezone} local=${localHHMM} desk=${state.reminders.desk} evening=${state.reminders.evening}`);
 
     const types = [];
     if (withinWindow(localHHMM, state.reminders.desk)) types.push('desk');
     if (withinWindow(localHHMM, state.reminders.evening)) types.push('evening');
+    if (types.length === 0) console.log(`[${doc.id}] no window match`);
 
     for (const type of types) {
       const sentKey = `sent_${todayKey}_${type}`;
-      if (data[sentKey]) continue;
+      if (data[sentKey]) { console.log(`[${doc.id}] already sent ${type} today`); continue; }
 
       const body = type === 'desk' ? pick(DESK_LINES) : pick(EVENING_LINES);
 
