@@ -194,23 +194,25 @@
       </div>
     </header>
 
-    <!-- Continuity & Grace Shield Card -->
-    <section class="card mb-4 flex items-center justify-between" style="background: var(--accent-soft); border-color: var(--accent);">
-      <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 rounded-2xl flex items-center justify-center" style="background: var(--bg-card); color: var(--accent);">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <!-- Progress Overview -->
+    <section class="card mb-4">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="text-center py-1">
+          <div id="stat-streak-num" class="text-2xl font-bold" style="color: var(--accent);">0</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wider mt-0.5" style="color: var(--text-secondary);">Day Streak</div>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <span id="streak-label" class="text-base font-bold">0 Day Streak</span>
-            <span id="grace-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--bg-card); color: var(--accent);">1-Day Grace Active</span>
-          </div>
-          <p id="streak-sub" class="text-xs mt-0.5" style="color: var(--text-secondary);">One missed day is forgiven automatically.</p>
+        <div class="text-center py-1 border-x" style="border-color: var(--border-color);">
+          <div id="stat-today-num" class="text-2xl font-bold">0/0</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wider mt-0.5" style="color: var(--text-secondary);">Today</div>
+        </div>
+        <div class="text-center py-1">
+          <div id="stat-third-num" class="text-2xl font-bold" style="color: var(--accent-warm);">1</div>
+          <div id="stat-third-sub" class="text-[10px] font-semibold uppercase tracking-wider mt-0.5" style="color: var(--text-secondary);">Level</div>
         </div>
       </div>
-      <div class="text-right pl-2">
-        <div class="text-[11px] font-medium uppercase tracking-wider" style="color: var(--text-secondary);">Level</div>
-        <div id="level-label" class="text-lg font-bold" style="color: var(--accent);">1</div>
+      <div id="grace-row" class="mt-3 pt-2.5 border-t flex items-center gap-2" style="border-color: var(--border-color); display: none !important;">
+        <span id="grace-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent);">1-Day Grace Active</span>
+        <span class="text-[11px]" style="color: var(--text-secondary);">One missed day forgiven</span>
       </div>
     </section>
 
@@ -826,16 +828,39 @@
     }
 
     function renderStats() {
-      document.getElementById('streak-label').textContent = `${state.streak} Day Streak`;
-      document.getElementById('level-label').textContent = state.level;
+      const today = todayISO();
+
+      // Streak
+      document.getElementById('stat-streak-num').textContent = state.streak || 0;
+
+      // Today's habits (non-archived, non-completed-challenge)
+      const trackable = state.habits.filter(h => !h.archived && !h.completedAt);
+      const doneToday = state.habits.filter(h => !h.archived && (h.doneDates || []).includes(today)).length;
+      document.getElementById('stat-today-num').textContent = `${doneToday}/${trackable.length}`;
+
+      // Third slot: first active challenge, else training level
+      const activeChallenge = state.habits.find(h => h.type === 'challenge' && !h.completedAt && !h.archived);
+      if (activeChallenge) {
+        const doneCount = (activeChallenge.doneDates || []).length;
+        document.getElementById('stat-third-num').textContent = `${doneCount}/${activeChallenge.challengeDays}`;
+        const lbl = activeChallenge.label;
+        document.getElementById('stat-third-sub').textContent = lbl.length > 15 ? lbl.slice(0, 14) + '…' : lbl;
+      } else {
+        document.getElementById('stat-third-num').textContent = state.level || 1;
+        document.getElementById('stat-third-sub').textContent = 'Training Level';
+      }
+
+      // Evening badge
       document.getElementById('evening-badge').textContent = `Evening: ${state.eveningMin} min`;
       document.getElementById('evening-sub').textContent = `${state.eveningMin} min • Strength + Flow`;
-      const gracePill = document.getElementById('grace-pill');
-      if (!state.lastDate) {
-        gracePill.style.display = 'none';
+
+      // Grace row
+      const graceRow = document.getElementById('grace-row');
+      if (state.lastDate) {
+        graceRow.style.removeProperty('display');
+        document.getElementById('grace-pill').textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
       } else {
-        gracePill.style.display = '';
-        gracePill.textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
+        graceRow.style.display = 'none';
       }
     }
 
@@ -931,6 +956,7 @@
       toggleAddHabitForm(true);
       newHabitType = 'daily';
       newChallengeDays = 7;
+      renderStats();
       renderHabitCards();
       renderTrophyCabinet();
       persist();
@@ -952,6 +978,7 @@
         }
       }
       h.streak = computeHabitStreak(h);
+      renderStats();
       renderHabitCards();
       renderTrophyCabinet();
       persist();
