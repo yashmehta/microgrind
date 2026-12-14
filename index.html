@@ -184,7 +184,7 @@
         <button onclick="refreshWit()" title="New prompt" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
         </button>
-        <button onclick="toggleTheme()" id="theme-toggle" title="Toggle Bark / Light Mode" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+        <button onclick="toggleTheme()" id="theme-toggle" title="Toggle Dark / Light Mode" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
           <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
@@ -254,20 +254,6 @@
               </div>
             </div>
 
-            <!-- Rest / Hold Timer -->
-            <div class="flex items-center justify-between p-3 rounded-2xl mb-3.5" style="background: var(--bg-subtle);">
-              <div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Interval Timer</div>
-                <div id="timer-readout" class="text-xl font-bold tabular-nums">00:45</div>
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button onclick="setTimer(30)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">30s</button>
-                <button onclick="setTimer(45)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">45s</button>
-                <button onclick="setTimer(60)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background: var(--bg-card);">60s</button>
-                <button onclick="toggleTimer()" id="timer-btn" class="px-3.5 py-1.5 text-xs rounded-full font-semibold text-white" style="background: var(--accent);">Start</button>
-              </div>
-            </div>
-
             <!-- Exercises Container -->
             <div id="exercise-cards" class="space-y-3.5"></div>
 
@@ -304,6 +290,28 @@
     </section>
   </div>
 
+  <!-- Fixed-bottom Session Timer (shown when session is open) -->
+  <div id="session-timer-wrapper" style="display:none; position:fixed; bottom:0; left:0; right:0; z-index:30; background:var(--bg-card); border-top:1px solid var(--border-color); padding:0.65rem 1rem 1.5rem 1rem;">
+    <div style="max-width:480px; margin:0 auto;" class="flex items-center justify-between">
+      <div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--text-secondary);">Interval Timer</div>
+        <div id="timer-readout" class="text-xl font-bold tabular-nums">00:45</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="setTimer(30)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">30s</button>
+        <button onclick="setTimer(45)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">45s</button>
+        <button onclick="setTimer(60)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">60s</button>
+        <button onclick="toggleTimer()" id="timer-btn" class="px-3.5 py-1.5 text-xs rounded-full font-semibold text-white" style="background:var(--accent);">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Habit delete undo toast -->
+  <div id="undo-toast" style="display:none; position:fixed; top:1rem; left:50%; transform:translateX(-50%); z-index:200; background:var(--bg-card); border:1px solid var(--border-color); border-radius:9999px; padding:0.5rem 1rem 0.5rem 1.25rem; white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,0.12);" class="flex items-center gap-3">
+    <span class="text-xs font-medium">Habit removed</span>
+    <button onclick="undoDelete()" class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:var(--accent-soft); color:var(--accent);">Undo</button>
+  </div>
+
   <!-- Slide-Over Unified Settings Drawer -->
   <div id="drawer-backdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
   <aside id="settings-drawer" class="drawer-panel">
@@ -321,7 +329,7 @@
       <!-- 1. Home Equipment -->
       <div class="card">
         <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Equipment Inventory</h3>
-        <p class="text-xs mb-3" style="color: var(--text-secondary);">Filter the 800+ exercise library to match your available gear.</p>
+        <p class="text-xs mb-3" style="color: var(--text-secondary);">Filter your exercise library to match your available gear.</p>
         <div class="space-y-2">
           <label class="flex items-center justify-between p-3 rounded-xl cursor-pointer" style="background: var(--bg-subtle);">
             <span class="text-xs font-semibold">Adjustable Dumbbells</span>
@@ -386,7 +394,7 @@
       <!-- 4. Exercise Demos (ExerciseDB GIFs) -->
       <div class="card">
         <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Exercise Demos</h3>
-        <p class="text-xs mb-2.5" style="color: var(--text-secondary);">RapidAPI key unlocks animated GIF demos for 1,300+ exercises.</p>
+        <p class="text-xs mb-2.5" style="color: var(--text-secondary);">RapidAPI key unlocks animated GIF demos for all exercises.</p>
         <div class="flex gap-2">
           <input id="cfg-exercisedb" type="password" placeholder="RapidAPI Key..." class="flex-1 text-xs px-3 py-2 rounded-xl border" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
           <button onclick="saveExerciseDBKey()" class="btn-pill px-4 py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Save</button>
@@ -474,30 +482,30 @@
     // Offline / Fallback Core Exercises
     const FALLBACK_EXERCISES = [
       {
-        id: 'Cat_Stretch',
-        name: 'Cat-Cow Thoracic Mobilization',
+        id: 'Arm_Circles',
+        name: 'Arm Circles',
         mode: 'desk',
-        tag: 'Spine Mobility',
-        gear: ['mat'],
-        base: 8,
-        inc: 2,
-        unit: 'slow cycles',
-        imgA: `${BASE_IMG}/Cat_Stretch/0.jpg`,
-        imgB: `${BASE_IMG}/Cat_Stretch/1.jpg`,
-        cue: 'Inhale as you drop the belly and lift the chest; exhale as you round the upper back.'
+        tag: 'Shoulder Mobility',
+        gear: [],
+        base: 20,
+        inc: 5,
+        unit: 'circles / direction',
+        imgA: `${BASE_IMG}/Arm_Circles/0.jpg`,
+        imgB: `${BASE_IMG}/Arm_Circles/1.jpg`,
+        cue: 'Start small, gradually widen each circle, then reverse. Keep shoulders back and chest open.'
       },
       {
-        id: 'Groiners',
-        name: 'World’s Greatest Hip & Thoracic Opener',
+        id: 'Standing_Hip_Circles',
+        name: 'Standing Hip Circles',
         mode: 'desk',
-        tag: 'Hip Flexor Reset',
+        tag: 'Hip Mobility',
         gear: [],
-        base: 5,
-        inc: 1,
-        unit: 'reps / side',
-        imgA: `${BASE_IMG}/Groiners/0.jpg`,
-        imgB: `${BASE_IMG}/Groiners/1.jpg`,
-        cue: 'Step wide outside your hand, sink the hips gently, and rotate your chest toward the ceiling.'
+        base: 10,
+        inc: 2,
+        unit: 'circles / side',
+        imgA: `${BASE_IMG}/Hip_Circles/0.jpg`,
+        imgB: `${BASE_IMG}/Hip_Circles/1.jpg`,
+        cue: 'Hands on hips, weight on one foot, draw slow deliberate circles with the raised hip. Keep the upper body still.'
       },
       {
         id: 'Bodyweight_Squat',
@@ -511,6 +519,32 @@
         imgA: `${BASE_IMG}/Bodyweight_Squat/0.jpg`,
         imgB: `${BASE_IMG}/Bodyweight_Squat/1.jpg`,
         cue: 'Three seconds down, pause at parallel, drive evenly through mid-foot and heel.'
+      },
+      {
+        id: 'Cat_Stretch',
+        name: 'Cat-Cow Thoracic Mobilization',
+        mode: 'evening',
+        tag: 'Wildcard • Spine Mobility',
+        gear: ['mat'],
+        base: 8,
+        inc: 2,
+        unit: 'slow cycles',
+        imgA: `${BASE_IMG}/Cat_Stretch/0.jpg`,
+        imgB: `${BASE_IMG}/Cat_Stretch/1.jpg`,
+        cue: 'Inhale as you drop the belly and lift the chest; exhale as you round the upper back.'
+      },
+      {
+        id: 'Groiners',
+        name: 'World\'s Greatest Stretch',
+        mode: 'evening',
+        tag: 'Wildcard • Hip Flexor',
+        gear: [],
+        base: 5,
+        inc: 1,
+        unit: 'reps / side',
+        imgA: `${BASE_IMG}/Groiners/0.jpg`,
+        imgB: `${BASE_IMG}/Groiners/1.jpg`,
+        cue: 'Step wide outside your hand, sink the hips gently, and rotate your chest toward the ceiling.'
       },
       {
         id: 'Goblet_Squat',
@@ -586,14 +620,14 @@
     async function loadExerciseCatalog() {
       const badge = document.getElementById('db-badge');
       try {
-        const cached = localStorage.getItem('mg_exercise_catalog_v1');
+        const cached = localStorage.getItem('mg_exercise_catalog_v2');
         let rawList = cached ? JSON.parse(cached) : null;
 
         if (!rawList) {
           const res = await fetch(DB_JSON_URL);
           if (!res.ok) throw new Error('Network error');
           const all = await res.json();
-          // Filter strictly to home-friendly equipment & valid dual-frame studio images
+          const floorTerms = ['lying', 'supine', 'prone', 'on back', 'face down', 'face up', 'bridge', 'cobra', 'dead bug', 'leg raise', 'crunch', 'sit-up', 'plank', 'floor '];
           rawList = all
             .filter((item) => {
               const eq = (item.equipment || '').toLowerCase();
@@ -611,11 +645,16 @@
                 ? item.primaryMuscles[0].replace(/^\w/, (c) => c.toUpperCase())
                 : 'Full Body';
 
+              // Only tag stretches as desk mode if they don't involve floor/lying positions
+              const nameAndInstr = (item.name + ' ' + (item.instructions || []).join(' ')).toLowerCase();
+              const isFloor = floorTerms.some((t) => nameAndInstr.includes(t));
+              const mode = (isStretch && !isFloor) ? 'desk' : 'evening';
+
               return {
                 id: item.id,
                 name: item.name,
-                mode: isStretch ? 'desk' : 'evening',
-                tag: isStretch ? `Mobility • ${primaryMuscle}` : `Wildcard • ${primaryMuscle}`,
+                mode,
+                tag: mode === 'desk' ? `Mobility • ${primaryMuscle}` : `Wildcard • ${primaryMuscle}`,
                 gear: isDumbbell ? ['dumbbells'] : [],
                 base: isStretch ? 30 : 10,
                 inc: isStretch ? 5 : 2,
@@ -628,7 +667,7 @@
               };
             });
 
-          localStorage.setItem('mg_exercise_catalog_v1', JSON.stringify(rawList));
+          localStorage.setItem('mg_exercise_catalog_v2', JSON.stringify(rawList));
         }
 
         // Merge curated core moves + full catalog (deduplicated by id)
@@ -656,6 +695,7 @@
       gear: { dumbbells: true, mat: true },
       weights: {},
       reminders: { desk: '14:30', evening: '19:30' },
+      todayRoutine: { date: null, desk: null, evening: null },
       habits: [
         { id: 'water', label: 'Drink 2L of water', doneDate: null },
         { id: 'read', label: 'Read 10 pages', doneDate: null },
@@ -666,10 +706,12 @@
     };
 
     if (!state.weights) state.weights = {};
+    if (!state.todayRoutine) state.todayRoutine = { date: null, desk: null, evening: null };
 
     let db = null;
     let user = null;
     let timerSec = 45;
+    let lastTimerDuration = 45;
     let timerHandle = null;
 
     function persist() {
@@ -731,7 +773,13 @@
       document.getElementById('level-label').textContent = state.level;
       document.getElementById('evening-badge').textContent = `Evening: ${state.eveningMin} min`;
       document.getElementById('evening-sub').textContent = `${state.eveningMin} min • Strength + Flow`;
-      document.getElementById('grace-pill').textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
+      const gracePill = document.getElementById('grace-pill');
+      if (!state.lastDate) {
+        gracePill.style.display = 'none';
+      } else {
+        gracePill.style.display = '';
+        gracePill.textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
+      }
     }
 
     // Habits
@@ -741,10 +789,11 @@
       let done = 0;
       box.innerHTML = state.habits.map((h) => {
         const checked = h.doneDate === today;
-        if (checked) done++;
+        const isPending = h.id === pendingDeleteId;
+        if (checked && !isPending) done++;
         return `
           <div onclick="toggleHabit('${h.id}')" class="flex items-center justify-between p-3 rounded-xl border cursor-pointer transition active:scale-[0.99]"
-               style="background: ${checked ? 'var(--accent-soft)' : 'var(--bg-subtle)'}; border-color: ${checked ? 'var(--accent)' : 'transparent'};">
+               style="background: ${checked && !isPending ? 'var(--accent-soft)' : 'var(--bg-subtle)'}; border-color: ${checked && !isPending ? 'var(--accent)' : 'transparent'}; opacity: ${isPending ? '0.4' : '1'};">
             <span class="text-xs font-medium ${checked ? 'line-through opacity-75' : ''}">${h.label}</span>
             <div class="flex items-center gap-2 shrink-0">
               <button onclick="event.stopPropagation(); deleteHabit('${h.id}')" class="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold opacity-30 active:opacity-100" style="color: var(--text-secondary);">×</button>
@@ -779,10 +828,37 @@
       persist();
     }
 
+    let pendingDeleteId = null;
+    let pendingDeleteTimer = null;
+
     function deleteHabit(id) {
-      state.habits = state.habits.filter((h) => h.id !== id);
+      if (pendingDeleteTimer) {
+        clearTimeout(pendingDeleteTimer);
+        if (pendingDeleteId) {
+          state.habits = state.habits.filter((h) => h.id !== pendingDeleteId);
+          persist();
+        }
+      }
+      pendingDeleteId = id;
       renderHabits();
-      persist();
+      const toast = document.getElementById('undo-toast');
+      toast.style.display = 'flex';
+      pendingDeleteTimer = setTimeout(() => {
+        state.habits = state.habits.filter((h) => h.id !== pendingDeleteId);
+        pendingDeleteId = null;
+        pendingDeleteTimer = null;
+        toast.style.display = 'none';
+        renderHabits();
+        persist();
+      }, 3500);
+    }
+
+    function undoDelete() {
+      clearTimeout(pendingDeleteTimer);
+      pendingDeleteId = null;
+      pendingDeleteTimer = null;
+      document.getElementById('undo-toast').style.display = 'none';
+      renderHabits();
     }
 
     // Helper: pick N random unique elements
@@ -796,10 +872,13 @@
     }
 
     // Workouts
-    function openSession(mode) {
+    function openSession(mode, forceNew = false) {
       activeMode = mode;
       document.getElementById('session-accordion').classList.add('open');
+      document.getElementById('session-timer-wrapper').style.display = 'flex';
+      document.querySelector('.shell').style.paddingBottom = '6rem';
 
+      const today = todayISO();
       const eligible = fullCatalog.filter((ex) => {
         if (ex.gear.includes('dumbbells') && !state.gear.dumbbells) return false;
         if (ex.gear.includes('mat') && !state.gear.mat) return false;
@@ -807,20 +886,37 @@
       });
 
       let list = [];
+
+      // Restore today's routine unless shuffle was requested
+      if (!forceNew && state.todayRoutine?.date === today && state.todayRoutine[mode]?.length >= 2) {
+        const saved = state.todayRoutine[mode].map((id) => fullCatalog.find((e) => e.id === id)).filter(Boolean);
+        if (saved.length >= 2) list = saved;
+      }
+
       if (mode === 'desk') {
         document.getElementById('session-tag').textContent = 'DESK ESCAPE • 5–8 MIN';
-        document.getElementById('session-heading').textContent = 'Thoracic & Hip Mobility Reset';
-        const deskPool = eligible.filter((e) => e.mode === 'desk');
-        list = pickRandom(deskPool, 3);
+        document.getElementById('session-heading').textContent = 'Standing Mobility Break';
+        if (list.length === 0) {
+          const deskPool = eligible.filter((e) => e.mode === 'desk');
+          list = pickRandom(deskPool, 3);
+        }
       } else {
         document.getElementById('session-tag').textContent = `EVENING SESSION • ${state.eveningMin} MIN`;
         document.getElementById('session-heading').textContent = `Level ${state.level} Progressive Strength`;
-        // Repeat Anchor moves + fresh Wildcard moves from full 800+ DB
-        const anchors = eligible.filter((e) => e.tag.startsWith('Anchor'));
-        const wildcards = eligible.filter((e) => e.tag.startsWith('Wildcard'));
-        const selectedWildcards = pickRandom(wildcards, state.eveningMin >= 20 ? 2 : 1);
-        list = [...anchors, ...selectedWildcards];
+        if (list.length === 0) {
+          const anchors = eligible.filter((e) => e.tag.startsWith('Anchor'));
+          const wildcards = eligible.filter((e) => e.tag.startsWith('Wildcard'));
+          const selectedWildcards = pickRandom(wildcards, state.eveningMin >= 20 ? 2 : 1);
+          list = [...anchors, ...selectedWildcards];
+        }
       }
+
+      // Persist today's routine
+      if (!state.todayRoutine || state.todayRoutine.date !== today) {
+        state.todayRoutine = { date: today, desk: null, evening: null };
+      }
+      state.todayRoutine[mode] = list.map((e) => e.id);
+      persist();
 
       document.getElementById('exercise-cards').innerHTML = list.map((ex) => {
         const target = ex.base + (state.level - 1) * ex.inc;
@@ -878,7 +974,7 @@
     }
 
     function shuffleSession() {
-      openSession(activeMode);
+      openSession(activeMode, true);
     }
 
     function toggleSplit(id, btn) {
@@ -899,6 +995,13 @@
 
     function closeSession() {
       document.getElementById('session-accordion').classList.remove('open');
+      document.getElementById('session-timer-wrapper').style.display = 'none';
+      document.querySelector('.shell').style.paddingBottom = '';
+      clearInterval(timerHandle);
+      timerHandle = null;
+      timerSec = lastTimerDuration;
+      document.getElementById('timer-btn').textContent = 'Start';
+      renderTimer();
     }
 
     function finishSession(effort) {
@@ -920,16 +1023,38 @@
     }
 
     // Timer
+    function beepTimer() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.5);
+      } catch (e) {}
+      if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+    }
+
     function setTimer(s) {
       clearInterval(timerHandle);
       timerHandle = null;
       timerSec = s;
+      lastTimerDuration = s;
       document.getElementById('timer-btn').textContent = 'Start';
       renderTimer();
     }
 
     function toggleTimer() {
       const btn = document.getElementById('timer-btn');
+      if (timerSec === 0) {
+        setTimer(lastTimerDuration);
+        return;
+      }
       if (timerHandle) {
         clearInterval(timerHandle);
         timerHandle = null;
@@ -943,7 +1068,8 @@
           } else {
             clearInterval(timerHandle);
             timerHandle = null;
-            btn.textContent = 'Done';
+            btn.textContent = 'Done ↺';
+            beepTimer();
           }
         }, 1000);
       }
