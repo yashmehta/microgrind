@@ -380,7 +380,10 @@
       <div class="card">
         <div class="flex items-center justify-between mb-1">
           <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Daily Reminders</h3>
-          <button onclick="enableNotifications()" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Allow Alerts</button>
+          <div class="flex items-center gap-2">
+            <button onclick="enableNotifications()" id="notif-btn" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Allow Alerts</button>
+            <span id="push-status" class="text-[10px]" style="color: var(--text-secondary);"></span>
+          </div>
         </div>
         <p class="text-xs mb-3" style="color: var(--text-secondary);">Set custom times for desk mobility and evening training.</p>
         <div class="space-y-2">
@@ -1414,22 +1417,36 @@
       persist();
     }
 
+    async function ensureFcmToken() {
+      const statusEl = document.getElementById('push-status');
+      const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
+      const vapidKey = localStorage.getItem('mg_vapid');
+      if (!vapidKey) { setStatus('No VAPID key — check Settings'); return; }
+      if (!db || !user) { setStatus('Sign in to enable push'); return; }
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const token = await firebase.messaging().getToken({ vapidKey, serviceWorkerRegistration: reg });
+        if (token) {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          await db.collection('users').doc(user.uid).set({ fcmToken: token, timezone: tz }, { merge: true });
+          setStatus('Push active ✓');
+          console.log('[FCM] Token saved:', token.slice(0, 20) + '...');
+        } else {
+          setStatus('No token — check VAPID key');
+          console.warn('[FCM] getToken returned empty');
+        }
+      } catch (e) {
+        setStatus('Error: ' + e.message);
+        console.error('[FCM] Token error:', e);
+      }
+    }
+
     async function enableNotifications() {
       if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') return;
       triggerNotification();
-      const vapidKey = localStorage.getItem('mg_vapid');
-      if (db && user && vapidKey) {
-        try {
-          const reg = await navigator.serviceWorker.ready;
-          const token = await firebase.messaging().getToken({ vapidKey, serviceWorkerRegistration: reg });
-          if (token) {
-            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            await db.collection('users').doc(user.uid).set({ fcmToken: token, timezone: tz }, { merge: true });
-          }
-        } catch (e) { console.error('FCM token:', e); }
-      }
+      await ensureFcmToken();
     }
 
     function triggerNotification() {
@@ -1498,6 +1515,8 @@
             } else {
               pushCloud();
             }
+            // Auto-register FCM token if the user already granted notification permission
+            if (Notification.permission === 'granted') ensureFcmToken();
           } else {
             badge.textContent = 'Local';
             document.getElementById('signin-btn').classList.remove('hidden');
