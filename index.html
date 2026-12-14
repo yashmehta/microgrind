@@ -24,6 +24,8 @@
       --accent-soft: #E8F0EC;
       --accent-warm: #B86B52;
       --accent-warm-soft: #F7ECE8;
+      --accent-yellow: #CA8A04;
+      --accent-yellow-soft: #FEF9C3;
     }
 
     body.bark-mode {
@@ -37,6 +39,8 @@
       --accent-soft: #23302A;
       --accent-warm: #D48870;
       --accent-warm-soft: #332420;
+      --accent-yellow: #FBBF24;
+      --accent-yellow-soft: #272009;
     }
 
     * {
@@ -224,8 +228,8 @@
       </div>
 
       <div class="grid grid-cols-2 gap-3">
-        <button onclick="openSession('desk')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--bg-subtle); border-color: var(--border-color);">
-          <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent);">
+        <button onclick="openSession('desk')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-yellow-soft); border-color: var(--accent-yellow);">
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent-yellow);">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </div>
           <div class="font-bold text-sm">Desk Escape</div>
