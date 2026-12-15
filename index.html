@@ -1506,6 +1506,9 @@
     }
 
     function addReminderTime(type) {
+      if (!Array.isArray(state.reminders[type])) {
+        state.reminders[type] = [state.reminders[type]].filter(Boolean);
+      }
       state.reminders[type].push('09:00');
       renderReminderTimes();
       persist();
@@ -1616,6 +1619,8 @@
                   doneDates: h.doneDate ? [h.doneDate] : [], streak: 0, completedAt: null, archived: false
                 }));
               }
+              if (typeof state.reminders?.desk === 'string') state.reminders.desk = [state.reminders.desk];
+              if (typeof state.reminders?.evening === 'string') state.reminders.evening = [state.reminders.evening];
               localStorage.setItem('microgrind_v2', JSON.stringify(state));
               applyTheme();
               renderStats();
