@@ -1613,17 +1613,25 @@
 
             const snap = await db.collection('users').doc(u.uid).get();
             if (snap.exists && snap.data().state) {
+              const localHabits = Array.isArray(state.habits) ? [...state.habits] : [];
               state = { ...state, ...snap.data().state };
+              // Restore local habits if cloud state has none (guards against corrupted cloud state)
+              if ((!Array.isArray(state.habits) || !state.habits.length) && localHabits.length) {
+                state.habits = localHabits;
+              }
+              if (!Array.isArray(state.habits)) state.habits = [];
+              if (!state.reminders) state.reminders = { desk: ['14:30'], evening: ['19:30'] };
               // Migrate if synced data is in old format
-              if (state.habits && state.habits.length && !('type' in state.habits[0])) {
+              if (state.habits.length && !('type' in state.habits[0])) {
                 state.habits = state.habits.map(h => ({
                   id: h.id, label: h.label, type: 'daily',
                   doneDates: h.doneDate ? [h.doneDate] : [], streak: 0, completedAt: null, archived: false
                 }));
               }
-              if (typeof state.reminders?.desk === 'string') state.reminders.desk = [state.reminders.desk];
-              if (typeof state.reminders?.evening === 'string') state.reminders.evening = [state.reminders.evening];
+              if (typeof state.reminders.desk === 'string') state.reminders.desk = [state.reminders.desk];
+              if (typeof state.reminders.evening === 'string') state.reminders.evening = [state.reminders.evening];
               localStorage.setItem('microgrind_v2', JSON.stringify(state));
+              pushCloud(); // Sync any restored/migrated state back to Firestore
               applyTheme();
               renderStats();
               checkChallengeResets();
