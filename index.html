@@ -898,8 +898,10 @@
 
     // Habits
     function dateOffset(isoDate, days) {
-      const d = new Date(isoDate + 'T00:00:00');
-      d.setDate(d.getDate() + days);
+      // UTC arithmetic: local parsing + UTC formatting made +1 a no-op in UTC+ timezones,
+      // which froze checkChallengeResets() in an infinite loop after Firestore sync.
+      const d = new Date(isoDate + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + days);
       return d.toISOString().split('T')[0];
     }
 
@@ -931,8 +933,8 @@
           const lastDone = [...doneDatesSet].sort().at(-1);
           // Cap at 90 days back to prevent freeze on stale data
           const scanFrom = lastDone > dateOffset(today, -90) ? dateOffset(lastDone, 1) : dateOffset(today, -90);
-          let misses = 0, cur = scanFrom, reset2 = false;
-          while (cur < today) {
+          let misses = 0, cur = scanFrom, reset2 = false, guard = 0;
+          while (cur < today && guard++ < 120) {
             if (doneDatesSet.has(cur)) { misses = 0; }
             else if (++misses >= 2) { reset2 = true; break; }
             cur = dateOffset(cur, 1);
