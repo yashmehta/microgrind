@@ -763,6 +763,8 @@
 
     if (!state.weights) state.weights = {};
     if (!state.todayRoutine) state.todayRoutine = { date: null, desk: null, evening: null };
+    if (!state.reminders) state.reminders = { desk: ['14:30'], evening: ['19:30'] };
+    if (!state.habits) state.habits = [];
     // Migrate single-string reminders to arrays
     if (typeof state.reminders.desk === 'string') state.reminders.desk = [state.reminders.desk];
     if (typeof state.reminders.evening === 'string') state.reminders.evening = [state.reminders.evening];
