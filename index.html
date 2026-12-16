@@ -921,11 +921,23 @@
       let changed = false;
       for (const h of state.habits) {
         if (h.type !== 'challenge' || !h.startDate || h.completedAt || h.archived) continue;
-        let misses = 0, cur = h.startDate, reset = false;
-        while (cur < today) {
-          if ((h.doneDates || []).includes(cur)) { misses = 0; }
-          else if (++misses >= 2) { reset = true; break; }
-          cur = dateOffset(cur, 1);
+        const doneDatesSet = new Set(h.doneDates || []);
+        let reset = false;
+        if (doneDatesSet.size === 0) {
+          // No completions — reset if challenge started more than 1 day ago
+          if (h.startDate < dateOffset(today, -1)) reset = true;
+        } else {
+          // Scan only from last completion to today (not from startDate)
+          const lastDone = [...doneDatesSet].sort().at(-1);
+          // Cap at 90 days back to prevent freeze on stale data
+          const scanFrom = lastDone > dateOffset(today, -90) ? dateOffset(lastDone, 1) : dateOffset(today, -90);
+          let misses = 0, cur = scanFrom, reset2 = false;
+          while (cur < today) {
+            if (doneDatesSet.has(cur)) { misses = 0; }
+            else if (++misses >= 2) { reset2 = true; break; }
+            cur = dateOffset(cur, 1);
+          }
+          reset = reset2;
         }
         if (reset) { h.startDate = today; h.doneDates = []; h.streak = 0; changed = true; }
       }
