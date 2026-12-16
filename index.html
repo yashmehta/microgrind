@@ -1607,6 +1607,7 @@
           reg.active?.postMessage({ type: 'INIT_FIREBASE', config: cfg });
         });
 
+        firebase.auth().getRedirectResult().catch((e) => alert(e.message));
         firebase.auth().onAuthStateChanged(async (u) => {
           user = u;
           const badge = document.getElementById('sync-status');
@@ -1683,7 +1684,7 @@
         alert('Open "Configure Firebase & VAPID Keys" below and save your config first.');
         return;
       }
-      firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => alert(e.message));
+      firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
     }
 
     function signOutCloud() {

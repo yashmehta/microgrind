@@ -1,4 +1,4 @@
-const CACHE_NAME = 'microgrind-v6';
+const CACHE_NAME = 'microgrind-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,19 +19,29 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Only cache same-origin requests — Firebase, CDNs, GitHub etc. pass through unmodified
+  // Only handle same-origin requests — Firebase, CDNs, GitHub etc. pass through unmodified
   if (!event.request.url.startsWith(self.location.origin)) return;
 
+  // Network-first for HTML navigations so deploys take effect immediately
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).then((res) => {
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
+        return res;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first (stale-while-revalidate) for all other same-origin assets
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) {
-        // Serve from cache immediately; refresh cache in background
         fetch(event.request).then((res) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
         }).catch(() => {});
         return cached;
       }
-      // Not cached yet — fetch from network and cache it
       return fetch(event.request).then((res) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
         return res;
