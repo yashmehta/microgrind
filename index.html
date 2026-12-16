@@ -1619,7 +1619,6 @@
           reg.active?.postMessage({ type: 'INIT_FIREBASE', config: cfg });
         });
 
-        firebase.auth().getRedirectResult().catch((e) => alert(e.message));
         firebase.auth().onAuthStateChanged(async (u) => {
           user = u;
           const badge = document.getElementById('sync-status');
@@ -1696,7 +1695,13 @@
         alert('Open "Configure Firebase & VAPID Keys" below and save your config first.');
         return;
       }
-      firebase.auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());
+      const provider = new firebase.auth.GoogleAuthProvider();
+      // Firefox blocks cross-origin popup requests (ETP); redirect is best-effort there
+      if (navigator.userAgent.includes('Firefox')) {
+        firebase.auth().signInWithRedirect(provider);
+      } else {
+        firebase.auth().signInWithPopup(provider).catch((e) => alert(e.message));
+      }
     }
 
     function signOutCloud() {
