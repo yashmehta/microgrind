@@ -1,4 +1,4 @@
-const CACHE_NAME = 'microgrind-v7';
+const CACHE_NAME = 'microgrind-v8';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -22,10 +22,11 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin requests — Firebase, CDNs, GitHub etc. pass through unmodified
   if (!event.request.url.startsWith(self.location.origin)) return;
 
-  // Network-first for HTML navigations so deploys take effect immediately
+  // Network-first for HTML navigations so deploys take effect immediately.
+  // Fetch by URL (not the navigate-mode request object) to avoid browser quirks.
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).then((res) => {
+      fetch(event.request.url).then((res) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
         return res;
       }).catch(() => caches.match(event.request))
