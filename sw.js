@@ -1,4 +1,4 @@
-const CACHE_NAME = 'microgrind-v4';
+const CACHE_NAME = 'microgrind-v5';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,14 +19,15 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Cache-first: serve from cache immediately, update cache in background
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const clone = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request).then((res) => {
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
         return res;
-      })
-      .catch(() => caches.match(event.request))
+      }).catch(() => null);
+      return cached || networkFetch;
+    })
   );
 });
 

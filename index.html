@@ -764,7 +764,13 @@
     if (!state.weights) state.weights = {};
     if (!state.todayRoutine) state.todayRoutine = { date: null, desk: null, evening: null };
     if (!state.reminders) state.reminders = { desk: ['14:30'], evening: ['19:30'] };
-    if (!state.habits) state.habits = [];
+    if (!Array.isArray(state.habits) || !state.habits.length) state.habits = [
+      { id: 'water', label: 'Drink 2L of water', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+      { id: 'read', label: 'Read 10 pages', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+      { id: 'meditate', label: '5-minute calm meditation', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+      { id: 'desk', label: 'Complete 1 desk mobility break', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false },
+      { id: 'sleep', label: 'Screens off by 10:30 PM', type: 'daily', doneDates: [], streak: 0, completedAt: null, archived: false }
+    ];
     // Migrate single-string reminders to arrays
     if (typeof state.reminders.desk === 'string') state.reminders.desk = [state.reminders.desk];
     if (typeof state.reminders.evening === 'string') state.reminders.evening = [state.reminders.evening];
