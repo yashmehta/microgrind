@@ -1743,13 +1743,15 @@
     document.getElementById('cfg-gemini').value = localStorage.getItem('mg_gemini_key') || '';
     document.getElementById('cfg-exercisedb').value = localStorage.getItem('mg_exercisedb_key') || '';
 
+    console.log('[MG] init start, habits:', state.habits?.length);
     applyTheme();
-    checkStreak();
-    checkChallengeResets();
-    archiveCompletedChallenges();
-    renderStats();
-    renderHabitCards();
-    renderTrophyCabinet();
+    console.time('[MG] checkStreak'); checkStreak(); console.timeEnd('[MG] checkStreak');
+    console.time('[MG] checkChallengeResets-init'); checkChallengeResets(); console.timeEnd('[MG] checkChallengeResets-init');
+    console.time('[MG] archiveCompletedChallenges-init'); archiveCompletedChallenges(); console.timeEnd('[MG] archiveCompletedChallenges-init');
+    console.time('[MG] renderStats-init'); renderStats(); console.timeEnd('[MG] renderStats-init');
+    console.time('[MG] renderHabitCards-init'); renderHabitCards(); console.timeEnd('[MG] renderHabitCards-init');
+    console.time('[MG] renderTrophyCabinet-init'); renderTrophyCabinet(); console.timeEnd('[MG] renderTrophyCabinet-init');
+    console.log('[MG] init complete, calling initCloud');
     refreshWit();
     loadExerciseCatalog();
     initCloud();
