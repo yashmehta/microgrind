@@ -1,4 +1,4 @@
-const CACHE_NAME = 'microgrind-v5';
+const CACHE_NAME = 'microgrind-v6';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,14 +19,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Cache-first: serve from cache immediately, update cache in background
+  // Only cache same-origin requests — Firebase, CDNs, GitHub etc. pass through unmodified
+  if (!event.request.url.startsWith(self.location.origin)) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request).then((res) => {
+      if (cached) {
+        // Serve from cache immediately; refresh cache in background
+        fetch(event.request).then((res) => {
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
+        }).catch(() => {});
+        return cached;
+      }
+      // Not cached yet — fetch from network and cache it
+      return fetch(event.request).then((res) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
         return res;
-      }).catch(() => null);
-      return cached || networkFetch;
+      });
     })
   );
 });
