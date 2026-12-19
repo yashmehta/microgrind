@@ -1609,12 +1609,27 @@
     }, 30000);
 
     // Firebase Sync
-    function initCloud() {
-      const raw = localStorage.getItem('mg_fb_config');
-      if (!raw) return;
+    function parseFbConfig(raw) {
       try {
         const clean = raw.replace(/const\s+firebaseConfig\s*=\s*/, '').replace(/;$/, '').trim();
-        const cfg = (new Function('return ' + clean))();
+        return (new Function('return ' + clean))();
+      } catch (e) {
+        // Fallback: pull known fields out of a full pasted snippet
+        // (imports, initializeApp lines, comments, etc.)
+        const cfg = {};
+        for (const k of ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId']) {
+          const m = raw.match(new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']'));
+          if (m) cfg[k] = m[1];
+        }
+        if (cfg.apiKey && cfg.projectId) return cfg;
+        throw e;
+      }
+    }
+    function initCloud() {
+      const raw = localStorage.getItem('mg_fb_config');
+      if (!raw) return false;
+      try {
+        const cfg = parseFbConfig(raw);
         if (!firebase.apps.length) firebase.initializeApp(cfg);
         db = firebase.firestore();
         navigator.serviceWorker.ready.then(reg => {
@@ -1680,8 +1695,13 @@
             document.getElementById('user-card').classList.add('hidden');
           }
         });
+        return true;
       } catch (e) {
         console.error(e);
+        window.__mgCloudError = e.message || String(e);
+        const badge = document.getElementById('sync-status');
+        if (badge) badge.textContent = 'Config error';
+        return false;
       }
     }
 
@@ -1705,8 +1725,13 @@
 
     function signInCloud() {
       if (!firebase.apps.length) {
-        alert('Open "Configure Firebase & VAPID Keys" below and save your config first.');
-        return;
+        // Config may be filled in but not yet saved/initialised: save + retry
+        const c = document.getElementById('cfg-fb-json').value.trim();
+        if (c) localStorage.setItem('mg_fb_config', c);
+        if (!initCloud() || !firebase.apps.length) {
+          alert('Firebase config could not be loaded: ' + (window.__mgCloudError || 'no config saved') + '\nCheck the config under "Configure Firebase & VAPID Keys" and tap Save.');
+          return;
+        }
       }
       const provider = new firebase.auth.GoogleAuthProvider();
       // Firefox blocks cross-origin popup requests (ETP); redirect is best-effort there
@@ -1737,6 +1762,9 @@
     // Boot
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 
+    if (!state.gear) state.gear = { dumbbells: false, mat: false };
+    if (!state.reminders) state.reminders = { desk: ['14:30'], evening: ['19:30'] };
+    if (!Array.isArray(state.habits)) state.habits = [];
     document.getElementById('cfg-dumbbells').checked = state.gear.dumbbells;
     document.getElementById('cfg-mat').checked = state.gear.mat;
     renderReminderTimes();
