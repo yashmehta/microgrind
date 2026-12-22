@@ -1534,17 +1534,20 @@
       state.reminders[type].push('09:00');
       renderReminderTimes();
       persist();
+      scheduleNativeReminders();
     }
 
     function removeReminderTime(type, index) {
       state.reminders[type].splice(index, 1);
       renderReminderTimes();
       persist();
+      scheduleNativeReminders();
     }
 
     function updateReminderTime(type, index, value) {
       state.reminders[type][index] = value;
       persist();
+      scheduleNativeReminders();
     }
 
     function updateReminders() {
@@ -1553,6 +1556,7 @@
     }
 
     async function ensureFcmToken() {
+      if (isNativeApp() || !('serviceWorker' in navigator)) return;
       const statusEl = document.getElementById('push-status');
       const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
       const vapidKey = localStorage.getItem('mg_vapid');
@@ -1576,7 +1580,65 @@
       }
     }
 
+    // Native (Capacitor APK) notifications: scheduled on-device, fire when app is closed.
+    // In the browser/PWA these helpers no-op and the web Notification path below is used.
+    const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const localNotifs = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+    const witBody = () => WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
+
+    async function scheduleNativeReminders() {
+      if (!isNativeApp()) return;
+      const LN = localNotifs();
+      if (!LN) return;
+      const statusEl = document.getElementById('push-status');
+      try {
+        const perm = await LN.checkPermissions();
+        if (perm.display !== 'granted') return;
+        const pending = await LN.getPending();
+        const old = (pending.notifications || []).filter(n => n.id >= 1000);
+        if (old.length) await LN.cancel({ notifications: old.map(n => ({ id: n.id })) });
+        const notifs = [];
+        let id = 1000;
+        [['desk', 'Desk mobility break'], ['evening', 'Evening session']].forEach(([type, label]) => {
+          (state.reminders[type] || []).forEach(t => {
+            const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
+            if (!m) return;
+            notifs.push({
+              id: id++,
+              title: 'MicroGrind — ' + label,
+              body: witBody(),
+              schedule: { on: { hour: Number(m[1]), minute: Number(m[2]) }, allowWhileIdle: true },
+              extra: { type },
+            });
+          });
+        });
+        if (notifs.length) await LN.schedule({ notifications: notifs });
+        if (statusEl) statusEl.textContent = 'Reminders set \u2713 (' + notifs.length + ' daily)';
+      } catch (e) {
+        console.error('[MG] native reminder scheduling failed', e);
+        if (statusEl) statusEl.textContent = 'Reminder error: ' + e.message;
+      }
+    }
+
     async function enableNotifications() {
+      if (isNativeApp()) {
+        const LN = localNotifs();
+        const statusEl = document.getElementById('push-status');
+        if (!LN) { if (statusEl) statusEl.textContent = 'Notifications plugin missing'; return; }
+        const perm = await LN.requestPermissions();
+        if (perm.display !== 'granted') {
+          if (statusEl) statusEl.textContent = 'Notification permission denied';
+          return;
+        }
+        // Exact alarms keep reminders on time; open the system setting if not granted.
+        try {
+          const exact = await LN.checkExactNotificationSetting();
+          if (exact.exact_alarm !== 'granted') await LN.changeExactNotificationSetting();
+        } catch (e) { console.warn('[MG] exact alarm check failed', e); }
+        await scheduleNativeReminders();
+        triggerNotification();
+        return;
+      }
       if (!('Notification' in window)) return;
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') return;
@@ -1585,18 +1647,30 @@
     }
 
     function triggerNotification() {
-      if (Notification.permission !== 'granted') {
+      const body = witBody();
+      if (isNativeApp()) {
+        const LN = localNotifs();
+        if (!LN) return;
+        LN.schedule({ notifications: [{
+          id: 999,
+          title: 'MicroGrind',
+          body,
+          schedule: { at: new Date(Date.now() + 1000), allowWhileIdle: true },
+        }] }).catch(e => console.error('[MG] test notification failed', e));
+        return;
+      }
+      if (!('Notification' in window) || Notification.permission !== 'granted') {
         enableNotifications();
         return;
       }
-      const body = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
       navigator.serviceWorker.ready.then((reg) => {
         reg.showNotification('MicroGrind', { body, vibrate: [100, 50, 100] });
       });
     }
 
     setInterval(() => {
-      if (Notification.permission !== 'granted') return;
+      if (isNativeApp()) return;
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
       const d = new Date();
       const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       const flag = `mg_alert_${todayISO()}_${hhmm}`;
@@ -1683,12 +1757,14 @@
               console.time('[MG] archiveCompletedChallenges'); archiveCompletedChallenges(); console.timeEnd('[MG] archiveCompletedChallenges');
               console.time('[MG] renderHabitCards'); renderHabitCards(); console.timeEnd('[MG] renderHabitCards');
               console.time('[MG] renderTrophyCabinet'); renderTrophyCabinet(); console.timeEnd('[MG] renderTrophyCabinet');
+              renderReminderTimes();
+              scheduleNativeReminders();
               console.log('[MG] sync complete');
             } else {
               pushCloud();
             }
             // Auto-register FCM token if the user already granted notification permission
-            if (Notification.permission === 'granted') ensureFcmToken();
+            if (!isNativeApp() && 'Notification' in window && Notification.permission === 'granted') ensureFcmToken();
           } else {
             badge.textContent = 'Local';
             document.getElementById('signin-btn').classList.remove('hidden');
@@ -1760,7 +1836,7 @@
     }
 
     // Boot
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+    if (!isNativeApp() && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 
     if (!state.gear) state.gear = { dumbbells: false, mat: false };
     if (!state.reminders) state.reminders = { desk: ['14:30'], evening: ['19:30'] };
@@ -1784,6 +1860,7 @@
     console.log('[MG] init complete, calling initCloud');
     refreshWit();
     loadExerciseCatalog();
+    scheduleNativeReminders();
     initCloud();
   </script>
 </body>
