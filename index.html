@@ -236,10 +236,6 @@
           <div id="stat-third-sub" class="text-[10px] font-semibold uppercase tracking-wider mt-0.5" style="color: var(--text-secondary);">Level</div>
         </div>
       </div>
-      <div id="grace-row" class="mt-3 pt-2.5 border-t flex items-center gap-2" style="border-color: var(--border-color); display: none !important;">
-        <span id="grace-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent);">1-Day Grace Active</span>
-        <span class="text-[11px]" style="color: var(--text-secondary);">One missed day forgiven</span>
-      </div>
     </section>
 
     <!-- Training Sessions -->
@@ -981,31 +977,20 @@
       document.getElementById('trophy-drawer').classList.toggle('open', open);
     }
 
-    // Streak & 1-Day Holiday Grace Logic
+    // Streak: 1 missed day forgiven, 2+ missed days resets.
     function checkStreak() {
       if (!state.lastDate) return;
       const diff = Math.round((new Date(todayISO()) - new Date(state.lastDate)) / 86400000);
-      if (diff === 2 && state.graceReady) {
-        document.getElementById('grace-pill').textContent = 'Grace Shield Used';
-        document.getElementById('streak-sub').textContent = 'Yesterday was forgiven. Complete one item today to hold your streak.';
-      } else if (diff > 2) {
-        state.streak = 0;
-        state.graceReady = true;
-      }
+      if (diff > 2) state.streak = 0;
     }
 
     function logActivity() {
       const today = todayISO();
       if (state.lastDate !== today) {
         const diff = state.lastDate ? Math.round((new Date(today) - new Date(state.lastDate)) / 86400000) : 1;
-        if (diff === 2 && state.graceReady) {
-          state.graceReady = false;
-        } else if (diff > 2) {
-          state.streak = 0;
-        }
+        if (diff > 2) state.streak = 0;
         state.streak += 1;
         state.lastDate = today;
-        if (state.streak % 7 === 0) state.graceReady = true;
       }
       renderStats();
     }
@@ -1043,14 +1028,6 @@
       document.getElementById('evening-title').textContent = modeLabels[todayMode] || 'Evening Session';
       document.getElementById('evening-sub').textContent = `~${programEstMinutes(p.week, todayMode)} min · Week ${p.week}`;
 
-      // Grace row
-      const graceRow = document.getElementById('grace-row');
-      if (state.lastDate) {
-        graceRow.style.removeProperty('display');
-        document.getElementById('grace-pill').textContent = state.graceReady ? '1-Day Grace Active' : 'Grace Recharging';
-      } else {
-        graceRow.style.display = 'none';
-      }
     }
 
     // Habits
