@@ -176,25 +176,23 @@
     .cal-cell { aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:11px; border-radius:8px; color:var(--text-secondary); }
     .cal-cell.done { background:var(--accent); color:#fff; font-weight:700; }
     .cal-cell.today { outline:1.5px solid var(--accent-warm); }
+    button.cal-cell { border:none; background:transparent; cursor:pointer; font-family:inherit; }
+    button.cal-cell.done { background:var(--accent); }
+    button.cal-cell:disabled { cursor:default; opacity:.35; }
   </style>
 </head>
 <body>
   <div class="shell">
     <!-- Header -->
-    <header class="flex items-center justify-between gap-2 mb-5">
+    <header class="flex items-center justify-between gap-2 mb-2">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-bold tracking-tight">MicroGrind</h1>
           <span id="sync-status" class="text-[11px] font-medium px-2 py-0.5 rounded-full" style="background: var(--bg-subtle); color: var(--text-secondary);">Local</span>
-          <span id="db-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap" style="background: var(--accent-soft); color: var(--accent);">Loading DB...</span>
         </div>
-        <p id="wit-line" class="text-xs mt-0.5 leading-relaxed" style="color: var(--text-secondary);">Small daily reps beat heroic one-offs.</p>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="refreshWit()" title="New prompt" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-        </button>
         <button onclick="toggleTheme()" id="theme-toggle" title="Toggle Dark / Light Mode" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
           <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -208,11 +206,17 @@
       </div>
     </header>
 
+    <div class="flex items-start gap-2 mb-4 px-1">
+      <p id="wit-line" class="flex-1 text-xs leading-relaxed" style="color: var(--text-secondary);">Small daily reps beat heroic one-offs.</p>
+        <button onclick="refreshWit()" title="New prompt" class="w-6 h-6 shrink-0 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+    </div>
+
     <nav class="flex gap-1 p-1 rounded-full mb-4" style="background: var(--bg-subtle);">
       <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">Today</button>
       <button class="tab-btn" data-tab="exercise" onclick="switchTab('exercise')">Exercise</button>
       <button class="tab-btn" data-tab="habits" onclick="switchTab('habits')">Habits</button>
-      <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">Settings</button>
     </nav>
 
     <div id="tab-today">
@@ -380,6 +384,7 @@
         <div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div><div>Su</div>
       </div>
       <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+      <p class="text-[10px] mt-2" style="color: var(--text-secondary);">Tap a past day to register / undo it for the selected habit.</p>
     </section>
 
     <section class="card mb-3">
@@ -880,10 +885,10 @@
           else if (!map.get(e.id).steps && e.steps) map.get(e.id).steps = e.steps;
         });
         fullCatalog = Array.from(map.values());
-        badge.textContent = `${fullCatalog.length} Moves`;
+        if (badge) badge.textContent = `${fullCatalog.length} Moves`;
         if (typeof renderExerciseTab === 'function') renderExerciseTab();
       } catch (err) {
-        badge.textContent = 'Offline Core';
+        if (badge) badge.textContent = 'Offline Core';
       }
     }
 
@@ -1565,9 +1570,28 @@
       const h = state.habits.find(x => x.id === calHabitId);
       document.getElementById('cal-month-label').textContent =
         new Date(Date.UTC(calYear, calMonth, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-      grid.innerHTML = calendarGrid(calYear, calMonth, h ? h.doneDates : [], todayISO()).map(c =>
-        c.date ? `<div class="cal-cell${c.done ? ' done' : ''}${c.isToday ? ' today' : ''}">${c.day}</div>` : '<div></div>'
+      const today = todayISO();
+      grid.innerHTML = calendarGrid(calYear, calMonth, h ? h.doneDates : [], today).map(c =>
+        c.date ? `<button type="button" ${c.date > today ? 'disabled' : `onclick="toggleCalDay('${c.date}')"`} title="${c.date > today ? 'Future day' : 'Tap to mark done / undo'}" class="cal-cell${c.done ? ' done' : ''}${c.isToday ? ' today' : ''}">${c.day}</button>` : '<div></div>'
       ).join('');
+    }
+    function toggleCalDay(iso) {
+      const h = state.habits.find(x => x.id === calHabitId);
+      if (!h || iso > todayISO()) return;
+      if (!h.doneDates) h.doneDates = [];
+      if (h.doneDates.includes(iso)) {
+        h.doneDates = h.doneDates.filter(d => d !== iso);
+        if (h.type === 'challenge' && h.doneDates.length < (h.challengeDays || 14)) h.completedAt = null;
+      } else {
+        h.doneDates.push(iso); h.doneDates.sort();
+        if (iso === todayISO()) logActivity();
+        if (h.type === 'challenge' && h.doneDates.length >= (h.challengeDays || 14) && !h.completedAt) {
+          h.completedAt = new Date().toISOString();
+        }
+      }
+      h.streak = computeHabitStreak(h);
+      renderStats(); renderHabitCards(); renderArchivedHabits(); renderHabitCalendar(); renderTrophyCabinet();
+      persist();
     }
     function extendChallenge(id) {
       const h = state.habits.find(x => x.id === id);
