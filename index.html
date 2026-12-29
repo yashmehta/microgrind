@@ -437,6 +437,13 @@
           Sign in with Google
         </button>
 
+        <div class="space-y-2 mb-3">
+          <input id="auth-email" type="email" placeholder="Email (for APK sign-in)" class="w-full p-2.5 rounded-xl border text-xs" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+          <input id="auth-password" type="password" placeholder="Password" class="w-full p-2.5 rounded-xl border text-xs" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+          <button onclick="signInEmail()" class="w-full btn-pill py-2.5 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Sign in with Email (APK)</button>
+          <button onclick="linkEmailPassword()" class="w-full btn-pill py-2 text-[11px]" style="color: var(--text-secondary);">Signed in with Google? Set email password for APK</button>
+        </div>
+
         <details class="text-xs">
           <summary class="cursor-pointer font-semibold py-1" style="color: var(--text-secondary);">Configure Firebase & VAPID Keys</summary>
           <div class="space-y-2 mt-2">
@@ -1815,6 +1822,45 @@
         firebase.auth().signInWithRedirect(provider);
       } else {
         firebase.auth().signInWithPopup(provider).catch((e) => alert(e.message));
+      }
+    }
+
+    function ensureFirebase() {
+      if (!firebase.apps.length) {
+        const c = document.getElementById('cfg-fb-json').value.trim();
+        if (c) localStorage.setItem('mg_fb_config', c);
+        if (!initCloud() || !firebase.apps.length) {
+          alert('Firebase config could not be loaded: ' + (window.__mgCloudError || 'no config saved'));
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function signInEmail() {
+      if (!ensureFirebase()) return;
+      const email = document.getElementById('auth-email').value.trim();
+      const pw = document.getElementById('auth-password').value;
+      if (!email || !pw) { alert('Enter email and password.'); return; }
+      firebase.auth().signInWithEmailAndPassword(email, pw).catch((e) => alert(e.message));
+    }
+
+    async function linkEmailPassword() {
+      if (!ensureFirebase()) return;
+      const user = firebase.auth().currentUser;
+      if (!user) { alert('Sign in with Google first (in the browser/PWA), then set the email password here.'); return; }
+      const email = document.getElementById('auth-email').value.trim() || user.email;
+      const pw = document.getElementById('auth-password').value;
+      if (!pw || pw.length < 6) { alert('Enter a password of at least 6 characters.'); return; }
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(email, pw);
+        await user.linkWithCredential(cred);
+        alert('Email password set for ' + email + '. Use it to sign in inside the APK.');
+      } catch (e) {
+        if (e.code === 'auth/provider-already-linked') {
+          try { await user.updatePassword(pw); alert('Password updated for ' + email + '.'); }
+          catch (e2) { alert(e2.message); }
+        } else alert(e.message);
       }
     }
 
