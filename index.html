@@ -1457,104 +1457,25 @@
       el.textContent = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
     }
 
-    // Animated GIF demos via the keyless ExerciseDB V1 API, with strict name
-    // matching so a wrong exercise never shows. Any miss/error keeps the
-    // 2-frame photo fallback (and its Split Frames button) untouched.
-    const GIF_SYNONYMS = {
-      'push up': 'push-up',
-      'bodyweight squat': 'bodyweight squat',
-      'forearm plank': 'front plank',
-      'plank': 'front plank',
-      'bent over dumbbell row': 'dumbbell bent over row',
-      'cat cow thoracic mobilization': 'cat cow',
-      'dumbbell rear lunge': 'dumbbell rear lunge'
-    };
-    const GIF_DROP_TOKENS = new Set(['tempo', 'controlled', 'hold', 'the', 'a', 'an']);
-
+    // Animated GIF demos: precomputed name -> ExerciseDB GIF id map (matched
+    // offline against the full 1,500-exercise ExerciseDB V1 catalogue with
+    // strict scoring; ~60% of moves). No runtime search: the V1 search API
+    // rate-limits hard (429/503), which left cards on the 2-frame fallback.
+    // Unmapped moves keep the 2-frame photos + Split Frames.
+    const GIF_MAP = {"bodyweight squat":"6YUfHPL","world greatest stretch":"DFGXwZr","dumbbell goblet squat":"yn8yg1r","bent over dumbbell row":"BJ0Hz5L","push up":"I4hDWkc","forearm plank":"VBAWRPG","dumbbell rear lunge":"SSsBDwB","standing dumbbell straight arm front delt raise above head":"laVRfDf","3 4 sit up":"2gPfomN","all four quad stretch":"LzX8YEz","alternate hammer curl":"6em2Dxj","alternate heel toucher":"qaZVsGk","alternate incline dumbbell curl":"ae9UoXQ","ankle circle":"uL9CsKm","arnold dumbbell press":"eOrFCnx","bench dip":"DQ0cqkT","bent arm dumbbell pullover":"cA9FuWG","bent knee hip raise":"196HJGw","bent over two dumbbell row":"BJ0Hz5L","body up":"U6G2gk9","body tricep press":"fSrPP6B","bodyweight walking lunge":"IZVHb27","bottom up":"CI6baTY","butt ups":"qcNN2FN","calf raise on dumbbell":"DICPHtq","calf stretch hand against wall":"m0tCHqc","chin up":"dVeWXf2","clock push up":"CMAxnsG","close grip dumbbell press":"7jGOBF3","close grip push up off of dumbbell":"KZXAtKQ","cocoon":"7i4msxz","concentration curl":"8yBgwBS","cross body crunch":"rbu5UUb","cross body hammer curl":"HDYiZcY","crunch hand overhead":"kjJ3VoQ","cuban press":"BqgCRif","dead bug":"iny3m5y","decline crunch":"9Ap7miY","decline dumbbell bench press":"DwhEmmE","decline dumbbell tricep extension":"OTgkHwR","decline oblique crunch":"9Ap7miY","decline push up":"i5cEhka","decline rear crunch":"9Ap7miY","dip tricep version":"X6C6i5Y","dumbbell alternate bicep curl":"BU15nH4","dumbbell bench press":"SpYC0Kp","dumbbell bench press with neutral grip":"pP8wP2P","dumbbell bicep curl":"NbVPDMW","dumbbell clean":"7Hg55JG","dumbbell incline row":"7vG5o25","dumbbell incline shoulder raise":"6e2DcYX","dumbbell lunge":"RRWFUcw","dumbbell lying one arm rear lateral raise":"KwFGiEP","dumbbell lying pronation":"mym4hJo","dumbbell lying rear lateral raise":"53Ttlck","dumbbell lying supination":"M2Pm3zj","dumbbell one arm shoulder press":"1TkiAFK","dumbbell one arm upright row":"6cKQC5E","dumbbell prone incline curl":"mwpPcr1","dumbbell raise":"c9MnDRp","dumbbell seated one leg calf raise":"Ia7tumC","dumbbell shoulder press":"znQUdHY","dumbbell shrug":"NJzBsGJ","dumbbell side bend":"IpONWYv","dumbbell squat":"HsvHqgf","dumbbell squat to bench":"mnzcrIB","dumbbell tricep extension pronated grip":"bpJL2Qs","dynamic chest stretch":"3uj0Ozg","elbow to knee":"jvp6DiD","flat bench leg pull in":"OyoZ3Pu","flat bench lying leg raise":"WhuFnR7","flexor incline dumbbell curl":"ae9UoXQ","floor glute ham raise":"Vvwjz6N","flutter kick":"UVo2Qs2","freehand jump squat":"LIlE5Tn","front dumbbell raise":"3eGE2JC","front incline dumbbell raise":"3eGE2JC","front two dumbbell raise":"3eGE2JC","gorilla chin crunch":"bmwlYvD","hammer curl":"2NpxjC1","hanging leg raise":"I3tsCnC","hanging pike":"gdPIyyO","hug knee to chest":"znP9SIh","inchworm":"TV87DNB","incline dumbbell bench with palm facing in":"8eqjhOl","incline dumbbell curl":"ae9UoXQ","incline dumbbell flye":"1PLE8e9","incline dumbbell press":"B3Rxp6L","incline hammer curl":"ByX0WxV","incline inner bicep curl":"LCtQPn8","incline push up":"B1EVP9F","incline push up close grip":"1YB40kg","incline push up medium":"B1EVP9F","incline push up rear grip":"XaaRnRn","incline push up wide":"B1EVP9F","iron cross":"1RIkUHT","isometric chest squeeze":"HbSG1Pw","isometric wiper":"11wrviz","jackknife sit up":"mbkgB44","janda sit up":"1GPHRyK","knee circle":"X7jbxra","leg up hamstring stretch":"sU5BrfP","leg pull in":"OyoZ3Pu","lower back curl":"ANbbry2","lying dumbbell tricep extension":"mpKZGWz","lying rear delt raise":"Ln9iTbU","lying supine dumbbell curl":"KUaZst7","mountain climber":"RJgzwny","natural glute ham raise":"Vvwjz6N","oblique crunche":"QUDd8WS","oblique crunche on floor":"QUDd8WS","one arm against wall":"Rsxr3xl","one arm dumbbell bench press":"SpYC0Kp","one arm dumbbell preacher curl":"jivWf8n","one arm pronated dumbbell tricep extension":"wyaqzOS","one arm supinated dumbbell tricep extension":"zZlORz6","one knee to chest":"znP9SIh","overhead stretch":"Z5YStHW","overhead tricep":"Z5YStHW","palm down dumbbell wrist curl over bench":"yzYH9pI","palm up dumbbell wrist curl over bench":"SJAA2IQ","pelvic tilt into bridge":"D9qe7CM","plank":"VBAWRPG","plie dumbbell squat":"HsvHqgf","plyo push up":"Snj1wSv","preacher hammer dumbbell curl":"F1KxjBa","push up wide":"JmMVpR3","push up to side plank":"KhHJ338","rear crunch":"nCU1Ekp","runner stretch":"0mB6wHO","russian twist":"XVDdcoj","scapular pull up":"uTBt1HV","scissor jump":"Eh2v5Iu","seated bent over one arm dumbbell tricep extension":"4ievMJ9","seated bent over two arm dumbbell tricep extension":"3T12T87","seated calf stretch":"17bqEXD","seated dumbbell curl":"TiaZTxx","seated dumbbell inner bicep curl":"KXyoEtA","seated dumbbell palm up wrist curl":"2dImyQ8","seated dumbbell press":"3d7wHyd","seated flat bench leg pull in":"OyoZ3Pu","seated glute":"DeDThfG","seated one arm dumbbell palm up wrist curl":"2dImyQ8","seated side lateral raise":"hrrS0Ed","seated tricep press":"fSrPP6B","side lying floor stretch":"jDOKRM5","side bridge":"RKjH6Lt","side lateral to front raise":"xMjBKwn","side neck stretch":"x2chWLO","side wrist pull":"UtmIqcI","single arm push up":"MUic5zN","single dumbbell raise":"c9MnDRp","sit up":"Bn6TXyO","spell caster":"p9cCe2r","standing alternating dumbbell press":"A6wtbuL","standing bent over one arm dumbbell tricep extension":"3T12T87","standing bent over two arm dumbbell tricep extension":"3T12T87","standing concentration curl":"7inpWch","standing dumbbell calf raise":"dPmaUaU","standing dumbbell press":"A6wtbuL","standing dumbbell rear curl":"0IgNjSM","standing dumbbell tricep extension":"PdmaD0N","standing dumbbell upright row":"ainizkb","standing inner bicep curl":"vKilzz3","standing lateral stretch":"1jXLYEw","standing one arm dumbbell curl over incline bench":"BIb1tGo","standing one arm dumbbell tricep extension":"PdmaD0N","standing palm in one arm dumbbell press":"ocYc6Db","standing palm in dumbbell press":"ocYc6Db","standing pelvic tilt":"cuKYxhu","standing towel tricep extension":"7HcfMBP","star jump":"HtfCpfi","stiff legged dumbbell deadlift":"2Ty4idJ","straight arm dumbbell pullover":"i8BdLTK","tate press":"s5PdDyY","tricep dumbbell kickback":"W6PxUkg","tricep side stretch":"uOV3Itw","tricep stretch":"uOV3Itw","tuck crunch":"BMMolZ3","two arm dumbbell preacher curl":"jivWf8n","upper back stretch":"GSDioYu","wide grip rear pull up":"OYFhXVD","alternating hanging knee raise":"03lzqwk","wrist circle":"2zNKRUB","zottman curl":"kXaIn5A","zottman preacher curl":"y5U5B9Y"};
     function normalizeExName(name) {
-      const tokens = String(name || '').toLowerCase()
-        .replace(/[-_/]/g, ' ')
-        .replace(/[^a-z0-9 ]/g, '')
-        .split(/\s+/)
-        .filter(Boolean)
-        .flatMap((t) => (t === 'pushups' || t === 'pushup') ? ['push', 'up'] : [t])
+      return String(name || '').toLowerCase()
+        .replace(/pushups?/g, 'push up')
+        .replace(/[^a-z0-9 ]+/g, ' ')
+        .split(/\s+/).filter(Boolean)
+        .filter((t) => !['tempo', 'controlled', 'hold', 'the', 'a', 'an'].includes(t))
         .map((t) => (t === 'reverse' ? 'rear' : t))
-        .map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') && !t.endsWith('us')) ? t.slice(0, -1) : t)
-        .filter((t) => !GIF_DROP_TOKENS.has(t));
-      return tokens.join(' ');
+        .map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') ? t.slice(0, -1) : t))
+        .join(' ');
     }
-
-    function scoreGifCandidate(query, candidateName) {
-      const q = new Set(normalizeExName(query).split(' ').filter(Boolean));
-      const c = new Set(normalizeExName(candidateName).split(' ').filter(Boolean));
-      if (!q.size || !c.size) return 0;
-      let inter = 0;
-      q.forEach((t) => { if (c.has(t)) inter++; });
-      const jaccard = inter / (q.size + c.size - inter);
-      // Query fully contained with at most one extra word (e.g. "bodyweight
-      // squat" in "quads (bodyweight squat)") is a confident match.
-      if (inter === q.size && q.size >= 2 && c.size - q.size <= 1) return Math.max(jaccard, 0.8);
-      return jaccard;
-    }
-
-    function pickGifCandidate(query, data) {
-      let best = null;
-      (Array.isArray(data) ? data : []).forEach((item) => {
-        if (!item || !item.name || !/^https:\/\//.test(item.gifUrl || '')) return;
-        const score = scoreGifCandidate(query, item.name);
-        if (!best || score > best.score) best = { url: item.gifUrl, name: item.name, score };
-      });
-      return (best && best.score >= 0.6) ? best : null;
-    }
-
-    async function searchExerciseDb(query) {
-      let lastErr = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const res = await fetch(`https://oss.exercisedb.dev/api/v1/exercises/search?search=${encodeURIComponent(query)}`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const json = await res.json();
-          if (!json || !Array.isArray(json.data)) throw new Error('Bad response');
-          return json.data;
-        } catch (e) {
-          lastErr = e;
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
-        }
-      }
-      throw lastErr || new Error('Search failed');
-    }
-
-    const gifInflight = {};
     async function loadGifUrl(name) {
-      const normalized = normalizeExName(name);
-      if (!normalized) return null;
-      if (gifInflight[normalized]) return gifInflight[normalized];
-      gifInflight[normalized] = (async () => {
-        let cache = {};
-        try { cache = JSON.parse(localStorage.getItem('mg_gif_cache_v2') || '{}'); } catch (e) { cache = {}; }
-        if (normalized in cache) return cache[normalized];
-        const queries = [...new Set([GIF_SYNONYMS[normalized], normalized].filter(Boolean))];
-        let url = null;
-        let allSucceeded = true;
-        for (const query of queries) {
-          try {
-            const pick = pickGifCandidate(query, await searchExerciseDb(query));
-            if (pick) { url = pick.url; break; }
-          } catch (e) {
-            allSucceeded = false; // don't cache a miss caused by a flaky API
-          }
-        }
-        if (url || allSucceeded) {
-          try {
-            const fresh = JSON.parse(localStorage.getItem('mg_gif_cache_v2') || '{}');
-            fresh[normalized] = url;
-            localStorage.setItem('mg_gif_cache_v2', JSON.stringify(fresh));
-          } catch (e) { /* quota/private mode */ }
-        }
-        return url;
-      })();
-      try { return await gifInflight[normalized]; }
-      finally { delete gifInflight[normalized]; }
+      const id = GIF_MAP[normalizeExName(name)];
+      return id ? `https://static.exercisedb.dev/media/${id}.gif` : null;
     }
 
     // GIF stage player. The GIF CDN sends no CORS header, so frame decoding
