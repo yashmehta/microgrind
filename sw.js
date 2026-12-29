@@ -1,4 +1,4 @@
-const CACHE_NAME = 'microgrind-v16';
+const CACHE_NAME = 'microgrind-v17';
 // Only cache static assets — never the HTML. Navigation goes straight to the network
 // so every deploy is visible immediately without SW version bumps.
 const ASSETS = ['./manifest.json', './icon-192.png', './icon-512.png'];

@@ -215,7 +215,7 @@
 
     <nav class="flex gap-1 p-1 rounded-full mb-4" style="background: var(--bg-subtle);">
       <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">Today</button>
-      <button class="tab-btn" data-tab="exercise" onclick="switchTab('exercise')">Exercise</button>
+      <button class="tab-btn" data-tab="exercise" onclick="switchTab('exercise')">Coach</button>
       <button class="tab-btn" data-tab="habits" onclick="switchTab('habits')">Habits</button>
     </nav>
 
@@ -313,8 +313,17 @@
 
     <div id="tab-exercise" class="hidden">
       <section class="card mb-4">
-        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Program</h2>
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">This week</h2>
         <div id="program-summary" class="text-sm"></div>
+        <div id="week-plan" class="space-y-2 mt-3"></div>
+      </section>
+      <section class="card mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Last 7 days</h2>
+        <div id="week-report" class="space-y-1.5"></div>
+      </section>
+      <section class="card mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">AI Coach · Gemini</h2>
+        <div id="coach-ai"></div>
       </section>
       <section class="card mb-4">
         <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Anchor lifts</h2>
@@ -1348,6 +1357,85 @@
     function sessionsInWeek(history, weekKey) {
       return (history || []).filter(h => (h.mode === 'strength' || h.mode === 'badday') && weekKeyOf(h.date) === weekKey).length;
     }
+
+    function nextSessionSequence(next, count = 3) {
+      const seq = [];
+      let cur = next === 'B' ? 'B' : 'A';
+      for (let i = 0; i < count; i++) { seq.push(cur); cur = cur === 'A' ? 'B' : 'A'; }
+      return seq;
+    }
+    // Pure: validate/clamp an AI coach plan. Unknown lift keys dropped.
+    function validateCoachPlan(raw, knownLiftKeys) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+      const cap = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+      const clampInt = (v, lo, hi) => {
+        const n = Math.round(Number(v));
+        return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null;
+      };
+      const adjustments = {};
+      const rawAdj = (raw.adjustments && typeof raw.adjustments === 'object' && !Array.isArray(raw.adjustments)) ? raw.adjustments : {};
+      for (const key of (knownLiftKeys || [])) {
+        const a = rawAdj[key];
+        if (!a || typeof a !== 'object') continue;
+        const sets = clampInt(a.sets, 2, 4);
+        const reps = clampInt(a.reps, 6, 15);
+        let weightKg = Number(a.weightKg);
+        weightKg = Number.isFinite(weightKg) ? Math.min(10, Math.max(0, Math.round(weightKg * 2) / 2)) : null;
+        if (sets == null || reps == null || weightKg == null) continue;
+        adjustments[key] = { sets, reps, weightKg };
+      }
+      const plan = {
+        weekNote: cap(raw.weekNote, 280),
+        habitFocus: cap(raw.habitFocus, 120),
+        caution: cap(raw.caution, 160),
+        adjustments
+      };
+      if (!plan.weekNote && Object.keys(adjustments).length === 0) return null;
+      return plan;
+    }
+    // Pure: last-7-days aggregates (today inclusive).
+    function last7Report(history, habits, today, streak) {
+      const from = dateOffset(today, -6);
+      const recent = (history || []).filter(h => h.date >= from && h.date <= today);
+      const byMode = { strength: 0, badday: 0, sweat: 0, mobility: 0 };
+      const rpe = { easy: 0, right: 0, tough: 0 };
+      for (const h of recent) {
+        if (byMode[h.mode] != null) byMode[h.mode]++;
+        if (rpe[h.rpe] != null) rpe[h.rpe]++;
+      }
+      const active = (habits || []).filter(h => !h.archived);
+      let habitDone = 0;
+      for (const h of active) habitDone += (h.doneDates || []).filter(d => d >= from && d <= today).length;
+      const habitPossible = active.length * 7;
+      return {
+        from, to: today, sessions: recent.length, byMode, rpe,
+        habitDone, habitPossible,
+        habitPct: habitPossible ? Math.round(habitDone / habitPossible * 100) : 0,
+        streak: streak || 0
+      };
+    }
+    function coachPlanActive() {
+      const cp = state.program && state.program.coachPlan;
+      return (cp && cp.weekKey === weekKeyOf(todayISO())) ? cp : null;
+    }
+    // Effective prescription for an anchor: approved coach adjustment for the
+    // current week wins over base lift state (base unchanged). Bad day caps
+    // sets at 2 to stay a 10-min session.
+    function effectivePrescription(anchor, mode) {
+      const p = state.program;
+      const lift = p.lifts[anchor.key];
+      const base = {
+        sets: mode === 'badday' ? 2 : programSetsForWeek(p.week),
+        reps: lift.reps, weightKg: lift.weightKg, coach: false
+      };
+      const cp = coachPlanActive();
+      const adj = cp && cp.adjustments && cp.adjustments[anchor.key];
+      if (!adj) return base;
+      return {
+        sets: mode === 'badday' ? Math.min(adj.sets, 2) : adj.sets,
+        reps: adj.reps, weightKg: anchor.bodyweight ? 0 : adj.weightKg, coach: true
+      };
+    }
     // Pure progression: returns new lift state after a session at given RPE.
     function applyRpeToLift(lift, rpe, bodyweight) {
       const l = { ...lift };
@@ -1392,13 +1480,14 @@
 
     function ensureProgramState() {
       if (!state.program || typeof state.program !== 'object') {
-        state.program = { week: 1, next: 'A', lifts: {}, history: [], weekKey: weekKeyOf(todayISO()) };
+        state.program = { week: 1, next: 'A', lifts: {}, history: [], weekKey: weekKeyOf(todayISO()), coachPlan: null };
       }
       const p = state.program;
       if (!p.week) p.week = 1;
       if (p.next !== 'A' && p.next !== 'B') p.next = 'A';
       if (!p.lifts) p.lifts = {};
       if (!Array.isArray(p.history)) p.history = [];
+      if (!('coachPlan' in p) || (p.coachPlan && typeof p.coachPlan !== 'object')) p.coachPlan = null;
       for (const letter of ['A', 'B']) for (const a of PROGRAM_ANCHORS[letter]) {
         if (!p.lifts[a.key]) {
           const safeId = a.catalogId.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -1453,10 +1542,11 @@
       const sets = mode === 'badday' ? 2 : programSetsForWeek(p.week);
       const list = chosen.map(a => {
         const ex = findExercise(a.catalogId);
-        const lift = p.lifts[a.key];
+        const eff = effectivePrescription(a, mode);
         return {
           ...ex, programKey: a.key, bodyweight: !!a.bodyweight, variation: a.variation || null,
-          prescription: { sets, reps: lift.reps, weightKg: lift.weightKg }
+          coachAdjusted: eff.coach,
+          prescription: { sets: eff.sets, reps: eff.reps, weightKg: eff.weightKg }
         };
       }).filter(ex => ex && ex.id);
       if (mode === 'strength' && p.week >= 3) {
@@ -1507,7 +1597,7 @@
             return `<div class="p-3 rounded-xl" style="background: var(--bg-subtle);">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold">${ex ? ex.name : a.key}</span>
-                <span class="text-xs font-bold" style="color: var(--accent);">${programSetsForWeek(p.week)} × ${lift.reps}${a.bodyweight ? '' : ' @ ' + lift.weightKg + ' kg'}</span>
+                <span class="text-xs font-bold" style="color: var(--accent);">${(() => { const e = effectivePrescription(a, 'strength'); return `${e.sets} × ${e.reps}${a.bodyweight ? '' : ' @ ' + e.weightKg + ' kg'}${e.coach ? ' · Coach' : ''}`; })()}</span>
               </div>
               <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${rpeLabel ? rpeLabel.slice(3) : 'Not started'}${prog ? ' · ' + prog : ''}</div>
             </div>`;
@@ -1524,6 +1614,208 @@
            </div>`).join('')
           : `<div class="text-xs" style="color: var(--text-secondary);">No sessions yet. Today tab → Strength.</div>`;
       }
+      renderWeekPlan();
+      renderWeekReport();
+      renderCoachAi();
+    }
+
+    function prescriptionText(a, mode) {
+      const e = effectivePrescription(a, mode || 'strength');
+      return `${e.sets} × ${e.reps}${a.bodyweight ? '' : ' @ ' + e.weightKg + ' kg'}${e.coach ? ' · Coach' : ''}`;
+    }
+    function startNextSession() {
+      switchTab('today');
+      setTodayMode('strength');
+      openSession('strength');
+    }
+    function renderWeekPlan() {
+      const el = document.getElementById('week-plan');
+      if (!el) return;
+      ensureProgramState();
+      const p = state.program;
+      el.innerHTML = nextSessionSequence(p.next, 3).map((letter, i) =>
+        `<div class="p-3 rounded-xl" style="background: var(--bg-subtle);">
+           <div class="flex items-center justify-between gap-2">
+             <span class="text-xs font-bold">${i === 0 ? 'Next' : 'Then'} · Session ${letter}</span>
+             ${i === 0 ? `<button onclick="startNextSession()" class="text-[11px] font-semibold px-3 py-1.5 rounded-full text-white" style="background: var(--accent);">Start</button>` : `<span class="text-[10px]" style="color: var(--text-secondary);">preview</span>`}
+           </div>
+           <div class="mt-1.5 space-y-0.5">
+             ${PROGRAM_ANCHORS[letter].map(a => {
+               const ex = findExercise(a.catalogId);
+               return `<div class="flex items-center justify-between text-xs"><span>${escapeHtml(ex ? ex.name : a.key)}</span><span class="font-semibold" style="color: var(--accent);">${prescriptionText(a)}</span></div>`;
+             }).join('')}
+           </div>
+         </div>`).join('');
+    }
+    function renderWeekReport() {
+      const el = document.getElementById('week-report');
+      if (!el) return;
+      ensureProgramState();
+      const r = last7Report(state.program.history, state.habits, todayISO(), state.streak);
+      const row = (label, val) => `<div class="flex items-center justify-between text-xs"><span style="color: var(--text-secondary);">${label}</span><span class="font-semibold">${val}</span></div>`;
+      el.innerHTML =
+        row('Sessions', `${r.sessions} (strength ${r.byMode.strength} · bad day ${r.byMode.badday} · sweat ${r.byMode.sweat} · mobility ${r.byMode.mobility})`) +
+        row('Effort', `Easy ${r.rpe.easy} · Just right ${r.rpe.right} · Brutal ${r.rpe.tough}`) +
+        row('Habits', `${r.habitDone}/${r.habitPossible} · ${r.habitPct}%`) +
+        row('Streak', `${r.streak} day${r.streak === 1 ? '' : 's'}`);
+    }
+
+    // ===== AI Coach (Gemini, Phase 2) =====
+    // Key/model live ONLY in localStorage, never in state/Firestore.
+    // One Gemini call per Generate tap; no automatic calls.
+    let coachProposal = null;
+    let coachBusy = false;
+    let coachError = '';
+    function coachLiftKeys() { return [...PROGRAM_ANCHORS.A, ...PROGRAM_ANCHORS.B].map(a => a.key); }
+    function coachAnchorName(key) {
+      const a = [...PROGRAM_ANCHORS.A, ...PROGRAM_ANCHORS.B].find(x => x.key === key);
+      const ex = a && findExercise(a.catalogId);
+      return ex ? ex.name : key;
+    }
+    function saveGeminiKey() {
+      const v = document.getElementById('coach-gemini-key').value.trim();
+      const m = document.getElementById('coach-gemini-model').value.trim() || 'gemini-2.5-flash';
+      if (v) localStorage.setItem('mg_gemini_key', v);
+      localStorage.setItem('mg_gemini_model', m);
+      const cfg = document.getElementById('cfg-gemini');
+      if (cfg && v) cfg.value = v;
+      coachError = '';
+      renderCoachAi();
+    }
+    function clearGeminiKey() {
+      localStorage.removeItem('mg_gemini_key');
+      const cfg = document.getElementById('cfg-gemini');
+      if (cfg) cfg.value = '';
+      coachProposal = null; coachError = '';
+      renderCoachAi();
+    }
+    function buildCoachSummary() {
+      ensureProgramState();
+      const p = state.program;
+      const today = todayISO();
+      const from14 = dateOffset(today, -13);
+      const lifts = {};
+      for (const a of [...PROGRAM_ANCHORS.A, ...PROGRAM_ANCHORS.B]) {
+        const lift = p.lifts[a.key];
+        lifts[a.key] = { name: coachAnchorName(a.key), bodyweight: !!a.bodyweight,
+          sets: programSetsForWeek(p.week), reps: lift.reps, weightKg: lift.weightKg, lastRpe: lift.lastRpe };
+      }
+      return {
+        today, programWeek: p.week, nextSession: p.next,
+        sessionsThisWeek: sessionsInWeek(p.history, weekKeyOf(today)), weeklyTarget: 3,
+        last14DaysHistory: p.history.filter(h => h.date >= from14),
+        last7Days: last7Report(p.history, state.habits, today, state.streak),
+        lifts,
+        habits: (state.habits || []).filter(h => !h.archived).map(h => ({
+          label: h.label, type: h.type,
+          doneLast7: (h.doneDates || []).filter(d => d >= dateOffset(today, -6) && d <= today).length
+        })),
+        equipment: 'dumbbells up to 10kg each, no bands yet',
+        constraints: 'Evening sessions ~15-40 min, 3x/week any days, bad-day 10-min option. Conservative progression; deload if brutal RPE or missed sessions.'
+      };
+    }
+    async function generateCoachPlan() {
+      const key = localStorage.getItem('mg_gemini_key');
+      if (!key || coachBusy) return;
+      const model = (localStorage.getItem('mg_gemini_model') || 'gemini-2.5-flash').trim();
+      coachBusy = true; coachError = ''; coachProposal = null;
+      renderCoachAi();
+      try {
+        const summary = buildCoachSummary();
+        const prompt = 'You are a conservative personal trainer. Based on this JSON summary of the last 14 days, propose next week adjustments. ' +
+          'Return ONLY JSON with exactly this schema: {"weekNote":string,"habitFocus":string,"caution":string,"adjustments":{"<liftKey>":{"sets":int,"reps":int,"weightKg":number}}}. ' +
+          'Use only these lift keys: ' + coachLiftKeys().join(', ') + '. Sets 2-4, reps 6-15, weightKg 0-10 (0 for bodyweight). ' +
+          'Progress conservatively (small rep/weight increases only if RPE easy/right and sessions done); deload if brutal RPE or missed sessions. ' +
+          'weekNote <=280 chars, habitFocus <=120, caution <=160 (empty string if none). Summary: ' + JSON.stringify(summary);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.4 }
+          })
+        });
+        if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+        const data = await res.json();
+        const text = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('');
+        const cleaned = text.replace(/```json|```/g, '').trim();
+        let parsed;
+        try { parsed = JSON.parse(cleaned); } catch (e) { throw new Error('Gemini returned unparseable JSON'); }
+        const plan = validateCoachPlan(parsed, coachLiftKeys());
+        if (!plan) throw new Error('Gemini plan had no usable adjustments or note');
+        coachProposal = plan;
+      } catch (e) {
+        coachError = e.message || 'Gemini request failed';
+      }
+      coachBusy = false;
+      renderCoachAi();
+    }
+    function approveCoachPlan() {
+      if (!coachProposal) return;
+      ensureProgramState();
+      state.program.coachPlan = {
+        createdAt: new Date().toISOString(), weekKey: weekKeyOf(todayISO()),
+        weekNote: coachProposal.weekNote, habitFocus: coachProposal.habitFocus,
+        caution: coachProposal.caution, adjustments: coachProposal.adjustments
+      };
+      coachProposal = null; coachError = '';
+      persist();
+      renderExerciseTab(); renderStats();
+    }
+    function discardCoachProposal() { coachProposal = null; coachError = ''; renderCoachAi(); }
+    function clearCoachPlan() {
+      ensureProgramState();
+      state.program.coachPlan = null;
+      persist();
+      renderExerciseTab(); renderStats();
+    }
+    function coachPlanCardHtml(plan, title, actionsHtml) {
+      ensureProgramState();
+      const p = state.program;
+      const rows = Object.entries(plan.adjustments || {}).map(([key, adj]) => {
+        const a = [...PROGRAM_ANCHORS.A, ...PROGRAM_ANCHORS.B].find(x => x.key === key);
+        const lift = p.lifts[key] || { reps: '-', weightKg: 0 };
+        const oldTxt = `${programSetsForWeek(p.week)} × ${lift.reps}${a && a.bodyweight ? '' : ' @ ' + lift.weightKg + ' kg'}`;
+        const newTxt = `${adj.sets} × ${adj.reps}${a && a.bodyweight ? '' : ' @ ' + adj.weightKg + ' kg'}`;
+        return `<div class="flex items-center justify-between text-xs gap-2"><span>${escapeHtml(coachAnchorName(key))}</span><span style="color: var(--text-secondary);">${oldTxt} → <b style="color: var(--accent);">${newTxt}</b></span></div>`;
+      }).join('');
+      return `<div class="p-3 rounded-xl space-y-1.5" style="background: var(--bg-subtle);">
+        <div class="text-xs font-bold">${title}</div>
+        ${plan.weekNote ? `<p class="text-xs leading-relaxed">${escapeHtml(plan.weekNote)}</p>` : ''}
+        ${plan.habitFocus ? `<p class="text-xs"><b>Habit focus:</b> ${escapeHtml(plan.habitFocus)}</p>` : ''}
+        ${plan.caution ? `<p class="text-xs" style="color: var(--accent-warm);"><b>Caution:</b> ${escapeHtml(plan.caution)}</p>` : ''}
+        ${rows}
+        ${actionsHtml || ''}
+      </div>`;
+    }
+    function renderCoachAi() {
+      const el = document.getElementById('coach-ai');
+      if (!el) return;
+      ensureProgramState();
+      const hasKey = !!localStorage.getItem('mg_gemini_key');
+      const model = localStorage.getItem('mg_gemini_model') || 'gemini-2.5-flash';
+      const cp = state.program.coachPlan;
+      const cpActive = cp && cp.weekKey === weekKeyOf(todayISO());
+      el.innerHTML = `
+        <div class="space-y-2">
+          <input id="coach-gemini-key" type="password" placeholder="${hasKey ? 'Gemini API key saved on this device' : 'Gemini API key'}" class="w-full p-2.5 rounded-xl border text-xs" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+          <input id="coach-gemini-model" type="text" value="${escapeHtml(model)}" placeholder="gemini-2.5-flash" class="w-full p-2.5 rounded-xl border text-xs" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
+          <div class="flex gap-2">
+            <button onclick="saveGeminiKey()" class="flex-1 btn-pill py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Save key</button>
+            ${hasKey ? `<button onclick="clearGeminiKey()" class="flex-1 btn-pill py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Clear key</button>` : ''}
+          </div>
+          <button id="coach-generate-btn" onclick="generateCoachPlan()" ${(!hasKey || coachBusy) ? 'disabled' : ''} class="w-full btn-pill py-2.5 text-xs text-white" style="background: var(--accent); ${(!hasKey || coachBusy) ? 'opacity:.45;' : ''}">${coachBusy ? 'Asking Gemini…' : 'Generate weekly plan'}</button>
+          ${hasKey ? '' : `<p class="text-[11px]" style="color: var(--text-secondary);">Add your Gemini API key to enable the weekly coach.</p>`}
+          <p class="text-[11px]" style="color: var(--text-secondary);">Key stays on this device; weekly summary sent to Google Gemini only when you tap Generate.</p>
+          ${coachError ? `<p id="coach-error" class="text-xs font-semibold" style="color: var(--accent-warm);">${escapeHtml(coachError)}</p>` : ''}
+          ${coachProposal ? coachPlanCardHtml(coachProposal, 'Proposed plan — approve to apply this week',
+            `<div class="flex gap-2 pt-1">
+               <button onclick="approveCoachPlan()" class="flex-1 btn-pill py-2 text-xs text-white" style="background: var(--accent);">Approve</button>
+               <button onclick="discardCoachProposal()" class="flex-1 btn-pill py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Discard</button>
+             </div>`) : ''}
+          ${cp ? coachPlanCardHtml(cp, cpActive ? 'Approved coach plan · this week' : 'Coach plan expired · not applied',
+            `<div class="pt-1"><button onclick="clearCoachPlan()" class="btn-pill px-3 py-1.5 text-[11px] border" style="background: var(--bg-card); border-color: var(--border-color);">Clear plan</button></div>`) : ''}
+        </div>`;
     }
 
     // Habit calendar + challenge extend + archive
@@ -1706,7 +1998,7 @@
                 <h4 class="font-bold text-sm mt-0.5">${ex.name}</h4>
                 ${weightRow}
               </div>
-              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent);">${targetText}</span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent);">${targetText}${ex.coachAdjusted ? ' · Coach' : ''}</span>
             </div>
 
             <div class="studio-stage my-2.5" id="stage-${safeId}">
@@ -1926,24 +2218,6 @@
       if (custom) {
         el.textContent = custom;
         return;
-      }
-      const key = localStorage.getItem('mg_gemini_key');
-      if (key) {
-        try {
-          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: `Write one witty, grounded, dry-humor one-liner (under 15 words, no emojis) for someone working at a desk all day with a ${state.streak}-day workout streak.` }] }]
-            })
-          });
-          const data = await res.json();
-          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) {
-            el.textContent = txt.replace(/^["']|["']$/g, '').trim();
-            return;
-          }
-        } catch (e) {}
       }
       el.textContent = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
     }
