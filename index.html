@@ -454,17 +454,7 @@
         </details>
       </div>
 
-      <!-- 4. Exercise Demos (ExerciseDB GIFs) -->
-      <div class="card">
-        <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">Exercise Demos</h3>
-        <p class="text-xs mb-2.5" style="color: var(--text-secondary);">RapidAPI key unlocks animated GIF demos for all exercises.</p>
-        <div class="flex gap-2">
-          <input id="cfg-exercisedb" type="password" placeholder="RapidAPI Key..." class="flex-1 text-xs px-3 py-2 rounded-xl border" style="background: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);" />
-          <button onclick="saveExerciseDBKey()" class="btn-pill px-4 py-2 text-xs border" style="background: var(--bg-card); border-color: var(--border-color);">Save</button>
-        </div>
-      </div>
-
-      <!-- 5. Optional Gemini AI & Backup -->
+      <!-- 4. Optional Gemini AI & Backup -->
       <div class="card">
         <h3 class="text-xs font-bold uppercase tracking-wider mb-1" style="color: var(--text-secondary);">AI Commentary & Backup</h3>
         <p class="text-xs mb-2.5" style="color: var(--text-secondary);">Optional Gemini API key for personalized prompts.</p>
@@ -683,7 +673,7 @@
     async function loadExerciseCatalog() {
       const badge = document.getElementById('db-badge');
       try {
-        const cached = localStorage.getItem('mg_exercise_catalog_v2');
+        const cached = localStorage.getItem('mg_exercise_catalog_v3');
         let rawList = cached ? JSON.parse(cached) : null;
 
         if (!rawList) {
@@ -726,11 +716,12 @@
                 imgB: `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${item.images[1]}`,
                 cue: (item.instructions && item.instructions[0])
                   ? item.instructions[0]
-                  : 'Move with controlled tempo and maintain steady breathing.'
+                  : 'Move with controlled tempo and maintain steady breathing.',
+                steps: Array.isArray(item.instructions) ? item.instructions.filter(Boolean) : []
               };
             });
 
-          localStorage.setItem('mg_exercise_catalog_v2', JSON.stringify(rawList));
+          localStorage.setItem('mg_exercise_catalog_v3', JSON.stringify(rawList));
         }
 
         // Merge curated core moves + full catalog (deduplicated by id)
@@ -738,6 +729,7 @@
         FALLBACK_EXERCISES.forEach((e) => map.set(e.id, e));
         rawList.forEach((e) => {
           if (!map.has(e.id)) map.set(e.id, e);
+          else if (!map.get(e.id).steps && e.steps) map.get(e.id).steps = e.steps;
         });
         fullCatalog = Array.from(map.values());
         badge.textContent = `${fullCatalog.length} Moves`;
@@ -1219,7 +1211,12 @@
       renderExerciseCards(list);
     }
 
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function renderExerciseCards(list) {
+      stopAllGifPlayers();
       document.getElementById('exercise-cards').innerHTML = list.map((ex) => {
         const target = ex.base + (state.level - 1) * ex.inc;
         const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' proper form')}`;
@@ -1266,6 +1263,13 @@
             </div>
 
             <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${ex.cue}</p>
+            ${(Array.isArray(ex.steps) && ex.steps.length > 1) ? `
+            <details class="mt-2">
+              <summary class="text-[11px] font-semibold cursor-pointer" style="color: var(--accent);">Form steps (${ex.steps.length})</summary>
+              <ol class="mt-1.5 space-y-1 text-xs leading-relaxed" style="color: var(--text-secondary); list-style: decimal; padding-left: 1.1rem;">
+                ${ex.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}
+              </ol>
+            </details>` : ''}
           </div>
         `;
       }).join('');
@@ -1275,11 +1279,12 @@
         loadGifUrl(ex.name).then((gifUrl) => {
           if (!gifUrl) return;
           const stage = document.getElementById(`stage-${safeId}`);
-          if (!stage) return;
-          stage.innerHTML = `<img src="${gifUrl}" alt="${ex.name}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" loading="lazy" />`;
-          const splitBtn = document.getElementById(`split-${safeId}`);
-          if (splitBtn) splitBtn.style.display = 'none';
-        });
+          if (!stage || !stage.isConnected) return;
+          showGifDemo(stage, gifUrl, ex.name, () => {
+            const splitBtn = document.getElementById(`split-${safeId}`);
+            if (splitBtn) splitBtn.style.display = 'none';
+          });
+        }).catch(() => { /* keep 2-frame fallback */ });
       });
     }
 
@@ -1452,50 +1457,227 @@
       el.textContent = WIT_DECK[Math.floor(Math.random() * WIT_DECK.length)];
     }
 
-    // ExerciseDB GIF Cache
-    async function loadGifUrl(name) {
-      const key = localStorage.getItem('mg_exercisedb_key');
-      if (!key) return null;
-      const normalized = name.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
-      const cache = JSON.parse(localStorage.getItem('mg_gif_cache') || '{}');
-      if (normalized in cache) return cache[normalized]; // base64 data URL or null
-      const headers = { 'X-RapidAPI-Key': key, 'X-RapidAPI-Host': 'exercisedb.p.rapidapi.com' };
-      try {
-        // Step 1: resolve exercise name → 4-char ID
-        const searchRes = await fetch(
-          `https://exercisedb.p.rapidapi.com/exercises/name/${encodeURIComponent(normalized)}?limit=1&offset=0`,
-          { headers }
-        );
-        const exercises = await searchRes.json();
-        if (!Array.isArray(exercises) || !exercises.length) {
-          cache[normalized] = null;
-          localStorage.setItem('mg_gif_cache', JSON.stringify(cache));
-          return null;
-        }
-        // Step 2: fetch GIF binary and convert to base64 data URL for persistent caching
-        const gifRes = await fetch(
-          `https://exercisedb.p.rapidapi.com/image?exerciseId=${exercises[0].id}&resolution=180`,
-          { headers }
-        );
-        const blob = await gifRes.blob();
-        const dataUrl = await new Promise(resolve => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.readAsDataURL(blob);
-        });
-        cache[normalized] = dataUrl;
-        localStorage.setItem('mg_gif_cache', JSON.stringify(cache));
-        return dataUrl;
-      } catch (e) {
-        return null;
-      }
+    // Animated GIF demos via the keyless ExerciseDB V1 API, with strict name
+    // matching so a wrong exercise never shows. Any miss/error keeps the
+    // 2-frame photo fallback (and its Split Frames button) untouched.
+    const GIF_SYNONYMS = {
+      'push up': 'push-up',
+      'bodyweight squat': 'bodyweight squat',
+      'forearm plank': 'front plank',
+      'plank': 'front plank',
+      'bent over dumbbell row': 'dumbbell bent over row',
+      'cat cow thoracic mobilization': 'cat cow',
+      'dumbbell rear lunge': 'dumbbell rear lunge'
+    };
+    const GIF_DROP_TOKENS = new Set(['tempo', 'controlled', 'hold', 'the', 'a', 'an']);
+
+    function normalizeExName(name) {
+      const tokens = String(name || '').toLowerCase()
+        .replace(/[-_/]/g, ' ')
+        .replace(/[^a-z0-9 ]/g, '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .flatMap((t) => (t === 'pushups' || t === 'pushup') ? ['push', 'up'] : [t])
+        .map((t) => (t === 'reverse' ? 'rear' : t))
+        .map((t) => (t.length > 3 && t.endsWith('s') && !t.endsWith('ss') && !t.endsWith('us')) ? t.slice(0, -1) : t)
+        .filter((t) => !GIF_DROP_TOKENS.has(t));
+      return tokens.join(' ');
     }
 
-    function saveExerciseDBKey() {
-      const val = document.getElementById('cfg-exercisedb').value.trim();
-      if (!val) return;
-      localStorage.setItem('mg_exercisedb_key', val);
-      localStorage.removeItem('mg_gif_cache');
+    function scoreGifCandidate(query, candidateName) {
+      const q = new Set(normalizeExName(query).split(' ').filter(Boolean));
+      const c = new Set(normalizeExName(candidateName).split(' ').filter(Boolean));
+      if (!q.size || !c.size) return 0;
+      let inter = 0;
+      q.forEach((t) => { if (c.has(t)) inter++; });
+      const jaccard = inter / (q.size + c.size - inter);
+      // Query fully contained with at most one extra word (e.g. "bodyweight
+      // squat" in "quads (bodyweight squat)") is a confident match.
+      if (inter === q.size && q.size >= 2 && c.size - q.size <= 1) return Math.max(jaccard, 0.8);
+      return jaccard;
+    }
+
+    function pickGifCandidate(query, data) {
+      let best = null;
+      (Array.isArray(data) ? data : []).forEach((item) => {
+        if (!item || !item.name || !/^https:\/\//.test(item.gifUrl || '')) return;
+        const score = scoreGifCandidate(query, item.name);
+        if (!best || score > best.score) best = { url: item.gifUrl, name: item.name, score };
+      });
+      return (best && best.score >= 0.6) ? best : null;
+    }
+
+    async function searchExerciseDb(query) {
+      let lastErr = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(`https://oss.exercisedb.dev/api/v1/exercises/search?search=${encodeURIComponent(query)}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (!json || !Array.isArray(json.data)) throw new Error('Bad response');
+          return json.data;
+        } catch (e) {
+          lastErr = e;
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
+        }
+      }
+      throw lastErr || new Error('Search failed');
+    }
+
+    const gifInflight = {};
+    async function loadGifUrl(name) {
+      const normalized = normalizeExName(name);
+      if (!normalized) return null;
+      if (gifInflight[normalized]) return gifInflight[normalized];
+      gifInflight[normalized] = (async () => {
+        let cache = {};
+        try { cache = JSON.parse(localStorage.getItem('mg_gif_cache_v2') || '{}'); } catch (e) { cache = {}; }
+        if (normalized in cache) return cache[normalized];
+        const queries = [...new Set([GIF_SYNONYMS[normalized], normalized].filter(Boolean))];
+        let url = null;
+        let allSucceeded = true;
+        for (const query of queries) {
+          try {
+            const pick = pickGifCandidate(query, await searchExerciseDb(query));
+            if (pick) { url = pick.url; break; }
+          } catch (e) {
+            allSucceeded = false; // don't cache a miss caused by a flaky API
+          }
+        }
+        if (url || allSucceeded) {
+          try {
+            const fresh = JSON.parse(localStorage.getItem('mg_gif_cache_v2') || '{}');
+            fresh[normalized] = url;
+            localStorage.setItem('mg_gif_cache_v2', JSON.stringify(fresh));
+          } catch (e) { /* quota/private mode */ }
+        }
+        return url;
+      })();
+      try { return await gifInflight[normalized]; }
+      finally { delete gifInflight[normalized]; }
+    }
+
+    // GIF stage player. The GIF CDN sends no CORS header, so frame decoding
+    // (tap-to-pause / 0.5x slow-motion) is only possible in the APK, where
+    // CapacitorHttp fetches bytes natively. PWA/browser gets a plain <img>;
+    // any failure anywhere falls back to that too.
+    const gifPlayers = new Map();
+    function stopAllGifPlayers() {
+      gifPlayers.forEach((stop) => { try { stop(); } catch (e) {} });
+      gifPlayers.clear();
+    }
+
+    function capacitorHttp() {
+      return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) || null;
+    }
+
+    async function fetchGifBytesNative(gifUrl) {
+      const http = capacitorHttp();
+      if (!http) throw new Error('No native HTTP');
+      const res = await http.get({ url: gifUrl, responseType: 'arraybuffer' });
+      if (!res || res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res && res.status}`);
+      const data = res.data;
+      if (data instanceof ArrayBuffer) return data;
+      if (typeof data === 'string') {
+        // Native bridge returns binary as base64.
+        const bin = atob(data);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes.buffer;
+      }
+      throw new Error('Unexpected native HTTP payload');
+    }
+
+    function showGifDemo(stage, gifUrl, altText, onReady) {
+      const showImg = () => {
+        const img = new Image();
+        img.loading = 'lazy';
+        img.alt = altText;
+        img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;';
+        img.onload = () => {
+          if (!stage.isConnected) return;
+          stage.replaceChildren(img);
+          if (onReady) onReady();
+        };
+        img.onerror = () => { /* keep 2-frame fallback */ };
+        img.src = gifUrl;
+      };
+      if (typeof ImageDecoder === 'undefined' || !capacitorHttp()) { showImg(); return; }
+      (async () => {
+        const buf = await fetchGifBytesNative(gifUrl);
+        const decoder = new ImageDecoder({ data: buf, type: 'image/gif' });
+        await decoder.tracks.ready;
+        const track = decoder.tracks.selectedTrack;
+        const frameCount = track ? track.frameCount : 0;
+        if (!frameCount || frameCount < 2) throw new Error('Not animated');
+        const frames = [];
+        for (let i = 0; i < frameCount; i++) {
+          const { image } = await decoder.decode({ frameIndex: i });
+          const durMs = image.duration ? image.duration / 1000 : 100;
+          frames.push({ image, durMs: Math.min(1000, Math.max(30, durMs)) });
+        }
+        if (!stage.isConnected) { frames.forEach((f) => f.image.close()); decoder.close(); return; }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = frames[0].image.displayWidth;
+        canvas.height = frames[0].image.displayHeight;
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', altText);
+        canvas.style.cssText = 'position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;cursor:pointer;';
+        const speedBtn = document.createElement('button');
+        speedBtn.type = 'button';
+        speedBtn.textContent = '1×';
+        speedBtn.title = 'Toggle slow motion';
+        speedBtn.style.cssText = 'position:absolute;right:8px;bottom:8px;z-index:2;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.35);background:rgba(0,0,0,0.55);color:#fff;cursor:pointer;';
+        const pauseBadge = document.createElement('div');
+        pauseBadge.textContent = '❚❚';
+        pauseBadge.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:2;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,0.55);color:#fff;display:none;pointer-events:none;';
+
+        let speed = 1;
+        let paused = false;
+        let idx = 0;
+        let raf = null;
+        let lastTs = null;
+        let elapsed = 0;
+        const ctx = canvas.getContext('2d');
+        const draw = () => ctx.drawImage(frames[idx].image, 0, 0);
+        const stop = () => {
+          if (raf) cancelAnimationFrame(raf);
+          raf = null;
+          frames.forEach((f) => { try { f.image.close(); } catch (e) {} });
+          try { decoder.close(); } catch (e) {}
+          gifPlayers.delete(stage.id);
+        };
+        const tick = (ts) => {
+          if (!canvas.isConnected) { stop(); return; }
+          if (lastTs == null) lastTs = ts;
+          if (!paused) {
+            elapsed += (ts - lastTs) * speed;
+            while (elapsed >= frames[idx].durMs) {
+              elapsed -= frames[idx].durMs;
+              idx = (idx + 1) % frames.length;
+              draw();
+            }
+          }
+          lastTs = ts;
+          raf = requestAnimationFrame(tick);
+        };
+        canvas.addEventListener('click', () => {
+          paused = !paused;
+          pauseBadge.style.display = paused ? 'block' : 'none';
+        });
+        speedBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          speed = speed === 1 ? 0.5 : 1;
+          speedBtn.textContent = speed === 1 ? '1×' : '0.5×';
+        });
+
+        stage.replaceChildren(canvas, speedBtn, pauseBadge);
+        draw();
+        gifPlayers.set(stage.id, stop);
+        raf = requestAnimationFrame(tick);
+        if (onReady) onReady();
+      })().catch(() => showImg());
     }
 
     // Settings Controls
@@ -1893,7 +2075,6 @@
     document.getElementById('cfg-fb-json').value = localStorage.getItem('mg_fb_config') || '';
     document.getElementById('cfg-vapid').value = localStorage.getItem('mg_vapid') || '';
     document.getElementById('cfg-gemini').value = localStorage.getItem('mg_gemini_key') || '';
-    document.getElementById('cfg-exercisedb').value = localStorage.getItem('mg_exercisedb_key') || '';
 
     console.log('[MG] init start, habits:', state.habits?.length);
     applyTheme();
