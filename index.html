@@ -181,17 +181,17 @@
 <body>
   <div class="shell">
     <!-- Header -->
-    <header class="flex items-center justify-between mb-5">
-      <div>
+    <header class="flex items-center justify-between gap-2 mb-5">
+      <div class="min-w-0">
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-bold tracking-tight">MicroGrind</h1>
           <span id="sync-status" class="text-[11px] font-medium px-2 py-0.5 rounded-full" style="background: var(--bg-subtle); color: var(--text-secondary);">Local</span>
-          <span id="db-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Loading DB...</span>
+          <span id="db-badge" class="text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap" style="background: var(--accent-soft); color: var(--accent);">Loading DB...</span>
         </div>
         <p id="wit-line" class="text-xs mt-0.5 leading-relaxed" style="color: var(--text-secondary);">Small daily reps beat heroic one-offs.</p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button onclick="refreshWit()" title="New prompt" class="w-9 h-9 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
         </button>
@@ -250,7 +250,7 @@
         <button class="mode-btn active" data-mode="strength" onclick="setTodayMode('strength')">Strength</button>
         <button class="mode-btn" data-mode="sweat" onclick="setTodayMode('sweat')">Sweat</button>
         <button class="mode-btn" data-mode="mobility" onclick="setTodayMode('mobility')">Mobility</button>
-        <button class="mode-btn" data-mode="badday" onclick="setTodayMode('badday')">Bad day · 10m</button>
+        <button class="mode-btn" data-mode="badday" onclick="setTodayMode('badday')">Bad day</button>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <button onclick="openSession('desk')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-yellow-soft); border-color: var(--accent-yellow);">
@@ -887,7 +887,7 @@
       }
     }
 
-    const todayISO = () => new Date().toISOString().split('T')[0];
+    const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 
     let state = JSON.parse(localStorage.getItem('microgrind_v2')) || {
       theme: 'light',
@@ -1254,7 +1254,7 @@
           const isDone = (h.doneDates || []).includes(today);
           return `<div class="p-2.5 rounded-xl flex items-center gap-3" style="background: ${isDone ? 'var(--accent-soft)' : 'var(--bg-subtle)'};">
             <button onclick="toggleHabitDone('${h.id}')" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background: ${isDone ? 'var(--accent)' : 'var(--bg-card)'}; border: 1.5px solid ${isDone ? 'var(--accent)' : 'var(--border-color)'}; color: #fff;">${isDone ? '✓' : ''}</button>
-            <div class="flex-1 min-w-0 text-xs font-semibold truncate${isDone ? ' line-through opacity-60' : ''}">${escapeHtml(h.label)}</div>
+            <div class="flex-1 min-w-0 text-xs font-semibold leading-snug${isDone ? ' line-through opacity-60' : ''}">${escapeHtml(h.label)}</div>
             ${h.streak ? `<span class="text-[10px]" style="color: var(--text-secondary);">🔥 ${h.streak}d</span>` : ''}
           </div>`;
         }).join('') || `<div class="text-xs" style="color: var(--text-secondary);">No active habits.</div>`;
