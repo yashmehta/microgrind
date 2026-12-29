@@ -169,6 +169,13 @@
     .drawer-panel.open {
       transform: translateX(0);
     }
+    .tab-btn { flex:1; padding:8px 0; border-radius:9999px; font-size:12px; font-weight:600; color:var(--text-secondary); }
+    .tab-btn.active { background:var(--accent); color:#fff; }
+    .mode-btn { flex:1; padding:8px 2px; border-radius:12px; font-size:11px; font-weight:600; border:1px solid var(--border-color); background:var(--bg-card); color:var(--text-primary); }
+    .mode-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .cal-cell { aspect-ratio:1; display:flex; align-items:center; justify-content:center; font-size:11px; border-radius:8px; color:var(--text-secondary); }
+    .cal-cell.done { background:var(--accent); color:#fff; font-weight:700; }
+    .cal-cell.today { outline:1.5px solid var(--accent-warm); }
   </style>
 </head>
 <body>
@@ -201,6 +208,14 @@
       </div>
     </header>
 
+    <nav class="flex gap-1 p-1 rounded-full mb-4" style="background: var(--bg-subtle);">
+      <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">Today</button>
+      <button class="tab-btn" data-tab="exercise" onclick="switchTab('exercise')">Exercise</button>
+      <button class="tab-btn" data-tab="habits" onclick="switchTab('habits')">Habits</button>
+      <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">Settings</button>
+    </nav>
+
+    <div id="tab-today">
     <!-- Progress Overview -->
     <section class="card mb-4">
       <div class="grid grid-cols-3 gap-2">
@@ -230,6 +245,13 @@
         <span id="evening-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: var(--accent-warm-soft); color: var(--accent-warm);">Evening: 15 min</span>
       </div>
 
+      <div class="text-xs font-semibold mb-1.5">Today is a…</div>
+      <div class="flex gap-1.5 mb-3">
+        <button class="mode-btn active" data-mode="strength" onclick="setTodayMode('strength')">Strength</button>
+        <button class="mode-btn" data-mode="sweat" onclick="setTodayMode('sweat')">Sweat</button>
+        <button class="mode-btn" data-mode="mobility" onclick="setTodayMode('mobility')">Mobility</button>
+        <button class="mode-btn" data-mode="badday" onclick="setTodayMode('badday')">Bad day · 10m</button>
+      </div>
       <div class="grid grid-cols-2 gap-3">
         <button onclick="openSession('desk')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-yellow-soft); border-color: var(--accent-yellow);">
           <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent-yellow);">
@@ -239,11 +261,11 @@
           <div class="text-xs mt-0.5" style="color: var(--text-secondary);">5–8 min • Mobility</div>
         </button>
 
-        <button onclick="openSession('evening')" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-warm-soft); border-color: var(--accent-warm);">
+        <button onclick="openSession(todayMode)" class="p-3.5 rounded-2xl text-left border transition active:scale-[0.98]" style="background: var(--accent-warm-soft); border-color: var(--accent-warm);">
           <div class="w-8 h-8 rounded-xl flex items-center justify-center mb-2.5" style="background: var(--bg-card); color: var(--accent-warm);">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>
           </div>
-          <div class="font-bold text-sm">Evening Session</div>
+          <div class="font-bold text-sm" id="evening-title">Evening Session</div>
           <div id="evening-sub" class="text-xs mt-0.5" style="color: var(--text-secondary);">15 min • Strength + Flow</div>
         </button>
       </div>
@@ -268,11 +290,11 @@
 
             <!-- Progressive Calibration Footer -->
             <div class="mt-4 p-3.5 rounded-2xl border" style="background: var(--bg-subtle); border-color: var(--border-color);">
-              <div class="text-xs font-semibold mb-2.5 text-center">Complete session & calibrate next difficulty:</div>
+              <div class="text-xs font-semibold mb-2.5 text-center">Done? How did it feel?</div>
               <div class="grid grid-cols-3 gap-2">
-                <button onclick="finishSession('easy')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent);">Too Easy (+1 Lvl)</button>
+                <button onclick="finishSession('easy')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent);">Easy</button>
                 <button onclick="finishSession('right')" class="py-2 px-2 rounded-xl text-xs font-semibold border" style="background: var(--bg-card); border-color: var(--border-color);">Just Right</button>
-                <button onclick="finishSession('tough')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent-warm);">Tough (Hold)</button>
+                <button onclick="finishSession('tough')" class="py-2 px-2 rounded-xl text-xs font-semibold text-white" style="background: var(--accent-warm);">Brutal</button>
               </div>
             </div>
           </div>
@@ -280,6 +302,31 @@
       </div>
     </section>
 
+    <section class="card mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Habits today</h2>
+        <button onclick="switchTab('habits')" class="text-[11px] font-semibold" style="color: var(--accent);">All habits →</button>
+      </div>
+      <div id="today-habits" class="space-y-2"></div>
+    </section>
+    </div><!-- /tab-today -->
+
+    <div id="tab-exercise" class="hidden">
+      <section class="card mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Program</h2>
+        <div id="program-summary" class="text-sm"></div>
+      </section>
+      <section class="card mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Anchor lifts</h2>
+        <div id="anchor-list" class="space-y-2"></div>
+      </section>
+      <section class="card mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Recent sessions</h2>
+        <div id="history-list" class="space-y-2"></div>
+      </section>
+    </div>
+
+    <div id="tab-habits" class="hidden">
     <!-- Daily Habits & Challenges -->
     <section class="card mb-3">
       <div class="flex items-center justify-between mb-3">
@@ -306,10 +353,9 @@
         <div id="challenge-config" class="hidden space-y-2">
           <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--text-secondary);">Duration</div>
           <div class="flex gap-1.5">
-            <button onclick="setChallengeDays(7)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="7" style="background: var(--accent); color: #fff;">7 days</button>
-            <button onclick="setChallengeDays(14)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="14" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">14 days</button>
-            <button onclick="setChallengeDays(21)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="21" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">21 days</button>
+            <button onclick="setChallengeDays(14)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="14" style="background: var(--accent); color: #fff;">14 days</button>
             <button onclick="setChallengeDays(30)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="30" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">30 days</button>
+            <button onclick="setChallengeDays(66)" class="day-btn flex-1 py-1.5 text-xs rounded-xl font-semibold transition" data-days="66" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">66 days</button>
           </div>
           <input id="new-challenge-task" type="text" placeholder="Daily task (e.g. 50 sit-ups)" class="w-full text-xs px-3.5 py-2.5 rounded-xl border outline-none" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);" />
         </div>
@@ -320,58 +366,29 @@
       </div>
     </section>
 
-  </div>
-
-  <!-- Fixed-bottom Session Timer (shown when session is open) -->
-  <div id="session-timer-wrapper" style="display:none; position:fixed; bottom:0; left:0; right:0; z-index:30; background:var(--bg-card); border-top:1px solid var(--border-color); padding:0.65rem 1rem 1.5rem 1rem;">
-    <div style="max-width:480px; margin:0 auto;" class="flex items-center justify-between">
-      <div>
-        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--text-secondary);">Interval Timer</div>
-        <div id="timer-readout" class="text-xl font-bold tabular-nums">00:45</div>
+    <section class="card mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Calendar</h2>
+        <select id="cal-habit-select" onchange="selectCalHabit(this.value)" class="text-xs px-2 py-1.5 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary); max-width: 55%;"></select>
       </div>
-      <div class="flex items-center gap-1.5">
-        <button onclick="setTimer(30)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">30s</button>
-        <button onclick="setTimer(45)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">45s</button>
-        <button onclick="setTimer(60)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">60s</button>
-        <button onclick="toggleTimer()" id="timer-btn" class="px-3.5 py-1.5 text-xs rounded-full font-semibold text-white" style="background:var(--accent);">Start</button>
+      <div class="flex items-center justify-between mb-2">
+        <button onclick="shiftCalMonth(-1)" class="w-7 h-7 rounded-full border font-bold" style="background: var(--bg-card); border-color: var(--border-color);">‹</button>
+        <div id="cal-month-label" class="text-xs font-bold"></div>
+        <button onclick="shiftCalMonth(1)" class="w-7 h-7 rounded-full border font-bold" style="background: var(--bg-card); border-color: var(--border-color);">›</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Habit delete undo toast -->
-  <div id="undo-toast" style="display:none; position:fixed; top:1rem; left:50%; transform:translateX(-50%); z-index:200; background:var(--bg-card); border:1px solid var(--border-color); border-radius:9999px; padding:0.5rem 1rem 0.5rem 1.25rem; white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,0.12);" class="flex items-center gap-3">
-    <span class="text-xs font-medium">Habit removed</span>
-    <button onclick="undoDelete()" class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:var(--accent-soft); color:var(--accent);">Undo</button>
-  </div>
-
-  <!-- Slide-Over Unified Settings Drawer -->
-  <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeAllDrawers()"></div>
-
-  <!-- Trophy Cabinet Drawer -->
-  <aside id="trophy-drawer" class="drawer-panel">
-    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
-      <div>
-        <h2 class="text-base font-bold">Trophy Cabinet</h2>
-        <p class="text-xs" style="color: var(--text-secondary);">Your completed challenges</p>
+      <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold mb-1" style="color: var(--text-secondary);">
+        <div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div><div>Su</div>
       </div>
-      <button onclick="toggleTrophy(false)" class="w-8 h-8 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color);">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div id="trophy-cards" class="space-y-2"></div>
-  </aside>
+      <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+    </section>
 
-  <aside id="settings-drawer" class="drawer-panel">
-    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
-      <div>
-        <h2 class="text-base font-bold">Settings & Configuration</h2>
-        <p class="text-xs" style="color: var(--text-secondary);">Equipment, alerts, and cloud sync</p>
-      </div>
-      <button onclick="toggleDrawer(false)" class="w-8 h-8 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color);">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
+    <section class="card mb-3">
+      <h2 class="text-xs font-bold uppercase tracking-wider mb-2" style="color: var(--text-secondary);">Archived / past habits</h2>
+      <div id="archived-habits" class="space-y-2"></div>
+    </section>
+    </div><!-- /tab-habits -->
 
+    <div id="tab-settings" class="hidden">
     <div class="space-y-4">
       <!-- 1. Home Equipment -->
       <div class="card">
@@ -467,6 +484,46 @@
         </button>
       </div>
     </div>
+</div>
+  </div>
+
+  <!-- Fixed-bottom Session Timer (shown when session is open) -->
+  <div id="session-timer-wrapper" style="display:none; position:fixed; bottom:0; left:0; right:0; z-index:30; background:var(--bg-card); border-top:1px solid var(--border-color); padding:0.65rem 1rem 1.5rem 1rem;">
+    <div style="max-width:480px; margin:0 auto;" class="flex items-center justify-between">
+      <div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color:var(--text-secondary);">Interval Timer</div>
+        <div id="timer-readout" class="text-xl font-bold tabular-nums">00:45</div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="setTimer(30)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">30s</button>
+        <button onclick="setTimer(45)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">45s</button>
+        <button onclick="setTimer(60)" class="px-2.5 py-1.5 text-xs rounded-full font-medium" style="background:var(--bg-subtle);">60s</button>
+        <button onclick="toggleTimer()" id="timer-btn" class="px-3.5 py-1.5 text-xs rounded-full font-semibold text-white" style="background:var(--accent);">Start</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Habit delete undo toast -->
+  <div id="undo-toast" style="display:none; position:fixed; top:1rem; left:50%; transform:translateX(-50%); z-index:200; background:var(--bg-card); border:1px solid var(--border-color); border-radius:9999px; padding:0.5rem 1rem 0.5rem 1.25rem; white-space:nowrap; box-shadow:0 4px 20px rgba(0,0,0,0.12);" class="flex items-center gap-3">
+    <span class="text-xs font-medium">Habit removed</span>
+    <button onclick="undoDelete()" class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:var(--accent-soft); color:var(--accent);">Undo</button>
+  </div>
+
+  <!-- Slide-Over Unified Settings Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="closeAllDrawers()"></div>
+
+  <!-- Trophy Cabinet Drawer -->
+  <aside id="trophy-drawer" class="drawer-panel">
+    <div class="flex items-center justify-between pb-4 mb-5 border-b" style="border-color: var(--border-color);">
+      <div>
+        <h2 class="text-base font-bold">Trophy Cabinet</h2>
+        <p class="text-xs" style="color: var(--text-secondary);">Your completed challenges</p>
+      </div>
+      <button onclick="toggleTrophy(false)" class="w-8 h-8 rounded-full flex items-center justify-center border" style="background: var(--bg-card); border-color: var(--border-color);">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="trophy-cards" class="space-y-2"></div>
   </aside>
 
   <!-- Firebase SDKs -->
@@ -652,6 +709,97 @@
         cue: 'Brace your abs as if expecting a tap, squeeze glutes, and press forearms firmly into the mat.'
       },
       {
+        id: 'Stiff-Legged_Dumbbell_Deadlift',
+        name: 'Stiff-Legged Dumbbell Deadlift',
+        mode: 'evening',
+        tag: 'Anchor • Hinge',
+        gear: ['dumbbells'],
+        base: 10,
+        inc: 2,
+        unit: 'reps × 3 sets',
+        imgA: `${BASE_IMG}/Stiff-Legged_Dumbbell_Deadlift/0.jpg`,
+        imgB: `${BASE_IMG}/Stiff-Legged_Dumbbell_Deadlift/1.jpg`,
+        cue: 'Soft knees, hinge from the hips, dumbbells slide down your thighs, flat back throughout.'
+      },
+      {
+        id: 'Dumbbell_Shoulder_Press',
+        name: 'Dumbbell Shoulder Press',
+        mode: 'evening',
+        tag: 'Anchor • Shoulders',
+        gear: ['dumbbells'],
+        base: 10,
+        inc: 2,
+        unit: 'reps × 3 sets',
+        imgA: `${BASE_IMG}/Dumbbell_Shoulder_Press/0.jpg`,
+        imgB: `${BASE_IMG}/Dumbbell_Shoulder_Press/1.jpg`,
+        cue: 'Press straight overhead, ribs down, glutes tight — no leaning back.'
+      },
+      {
+        id: 'Split_Squat_with_Dumbbells',
+        name: 'Split Squat with Dumbbells',
+        mode: 'evening',
+        tag: 'Anchor • Unilateral',
+        gear: ['dumbbells'],
+        base: 8,
+        inc: 2,
+        unit: 'reps / leg × 3 sets',
+        imgA: `${BASE_IMG}/Split_Squat_with_Dumbbells/0.jpg`,
+        imgB: `${BASE_IMG}/Split_Squat_with_Dumbbells/1.jpg`,
+        cue: 'Staggered stance, torso tall, drop straight down and drive through the front heel.'
+      },
+      {
+        id: 'Mountain_Climbers',
+        name: 'Mountain Climbers',
+        mode: 'evening',
+        tag: 'Sweat • Cardio',
+        gear: ['mat'],
+        base: 40,
+        inc: 5,
+        unit: 'sec',
+        imgA: `${BASE_IMG}/Mountain_Climbers/0.jpg`,
+        imgB: `${BASE_IMG}/Mountain_Climbers/1.jpg`,
+        cue: 'Strong plank, drive knees to chest fast, hips level.'
+      },
+      {
+        id: 'Star_Jump',
+        name: 'Star Jump',
+        mode: 'evening',
+        tag: 'Sweat • Cardio',
+        gear: [],
+        base: 40,
+        inc: 5,
+        unit: 'sec',
+        imgA: `${BASE_IMG}/Star_Jump/0.jpg`,
+        imgB: `${BASE_IMG}/Star_Jump/1.jpg`,
+        cue: 'Squat halfway, explode up, arms and legs wide, land soft.'
+      },
+      {
+        id: 'Scissors_Jump',
+        name: 'Scissors Jump',
+        mode: 'evening',
+        tag: 'Sweat • Cardio',
+        gear: [],
+        base: 40,
+        inc: 5,
+        unit: 'sec',
+        imgA: `${BASE_IMG}/Scissors_Jump/0.jpg`,
+        imgB: `${BASE_IMG}/Scissors_Jump/1.jpg`,
+        cue: 'Lunge stance, jump and switch legs in the air, land soft.'
+      },
+      {
+        id: 'Double_Leg_Butt_Kick',
+        name: 'Double Leg Butt Kick',
+        mode: 'evening',
+        tag: 'Sweat • Cardio',
+        gear: [],
+        base: 40,
+        inc: 5,
+        unit: 'sec',
+        imgA: `${BASE_IMG}/Double_Leg_Butt_Kick/0.jpg`,
+        imgB: `${BASE_IMG}/Double_Leg_Butt_Kick/1.jpg`,
+        cue: 'Knees soft, kick both heels to your glutes, stay light on your feet.'
+      },
+      {
         id: 'Dumbbell_Lunges',
         name: 'Dumbbell Reverse Lunge',
         mode: 'evening',
@@ -733,6 +881,7 @@
         });
         fullCatalog = Array.from(map.values());
         badge.textContent = `${fullCatalog.length} Moves`;
+        if (typeof renderExerciseTab === 'function') renderExerciseTab();
       } catch (err) {
         badge.textContent = 'Offline Core';
       }
@@ -782,7 +931,7 @@
     }
 
     let newHabitType = 'daily';
-    let newChallengeDays = 7;
+    let newChallengeDays = 14;
 
     let db = null;
     let user = null;
@@ -813,14 +962,12 @@
 
     function closeAllDrawers() {
       document.getElementById('drawer-backdrop').classList.remove('open');
-      document.getElementById('settings-drawer').classList.remove('open');
       document.getElementById('trophy-drawer').classList.remove('open');
     }
 
     function toggleDrawer(open) {
-      if (open) closeAllDrawers();
-      document.getElementById('drawer-backdrop').classList.toggle('open', open);
-      document.getElementById('settings-drawer').classList.toggle('open', open);
+      // Settings now lives in its tab; gear button jumps there.
+      switchTab(open ? 'settings' : 'today');
     }
 
     function toggleTrophy(open) {
@@ -877,13 +1024,19 @@
         const lbl = activeChallenge.label;
         document.getElementById('stat-third-sub').textContent = lbl.length > 15 ? lbl.slice(0, 14) + '…' : lbl;
       } else {
-        document.getElementById('stat-third-num').textContent = state.level || 1;
-        document.getElementById('stat-third-sub').textContent = 'Training Level';
+        ensureProgramState();
+        document.getElementById('stat-third-num').textContent = state.program.week;
+        document.getElementById('stat-third-sub').textContent = 'Program Week';
       }
 
       // Evening badge
-      document.getElementById('evening-badge').textContent = `Evening: ${state.eveningMin} min`;
-      document.getElementById('evening-sub').textContent = `${state.eveningMin} min • Strength + Flow`;
+      ensureProgramState();
+      const p = state.program;
+      const doneThisWeek = sessionsInWeek(p.history, weekKeyOf(today));
+      document.getElementById('evening-badge').textContent = `Next: ${p.next} · ${doneThisWeek}/3 this week`;
+      const modeLabels = { strength: `Session ${p.next}`, sweat: 'Sweat circuit', mobility: 'Mobility flow', badday: `Bad day · Session ${p.next} short` };
+      document.getElementById('evening-title').textContent = modeLabels[todayMode] || 'Evening Session';
+      document.getElementById('evening-sub').textContent = `~${programEstMinutes(p.week, todayMode)} min · Week ${p.week}`;
 
       // Grace row
       const graceRow = document.getElementById('grace-row');
@@ -1000,7 +1153,7 @@
       if (ctEl) ctEl.value = '';
       toggleAddHabitForm(true);
       newHabitType = 'daily';
-      newChallengeDays = 7;
+      newChallengeDays = 14;
       renderStats();
       renderHabitCards();
       renderTrophyCabinet();
@@ -1026,6 +1179,7 @@
       renderStats();
       renderHabitCards();
       renderTrophyCabinet();
+      renderHabitCalendar();
       persist();
     }
 
@@ -1040,6 +1194,7 @@
           <div class="text-xs font-semibold truncate${isDone ? ' line-through opacity-60' : ''}">${h.label}</div>
           <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">Daily${streakLabel}</div>
         </div>
+        <button onclick="event.stopPropagation(); archiveHabit('${h.id}')" title="Archive" class="text-[10px] font-semibold px-2 py-1 rounded-full shrink-0" style="background: var(--bg-card); color: var(--text-secondary);">Archive</button>
         <button onclick="event.stopPropagation(); deleteHabit('${h.id}')" class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-25 hover:opacity-80 shrink-0" style="color: var(--text-secondary);">×</button>
       </div>`;
     }
@@ -1053,6 +1208,7 @@
             <div>
               <div class="text-xs font-bold">${h.label}</div>
               <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${h.challengeDays}-day challenge complete &middot; moving to cabinet in ${hoursLeft}h</div>
+              ${extendChallengeDays(h.challengeDays) > h.challengeDays ? `<button onclick="extendChallenge('${h.id}')" class="mt-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full text-white" style="background: var(--accent);">Extend to ${extendChallengeDays(h.challengeDays)} days</button>` : ''}
             </div>
           </div>
         </div>`;
@@ -1072,7 +1228,7 @@
           <div class="h-full rounded-full" style="background: var(--accent); width: ${pct}%;"></div>
         </div>
         <div class="flex items-center justify-between">
-          <span class="text-[10px] font-medium" style="color: var(--text-secondary);">Day ${doneCount} of ${h.challengeDays}</span>
+          <span class="text-[10px] font-medium" style="color: var(--text-secondary);">Day ${doneCount} of ${h.challengeDays}${extendChallengeDays(h.challengeDays) > h.challengeDays ? ` &middot; <button onclick="extendChallenge('${h.id}')" class="font-semibold" style="color: var(--accent);">Extend to ${extendChallengeDays(h.challengeDays)}</button>` : ''}</span>
           <button onclick="toggleHabitDone('${h.id}')" class="text-xs font-semibold px-3 py-1 rounded-full transition" style="background: ${isDone ? 'var(--accent)' : 'var(--bg-card)'}; color: ${isDone ? '#fff' : 'var(--text-primary)'}; border: 1px solid ${isDone ? 'var(--accent)' : 'var(--border-color)'};">${isDone ? '✓ Done today' : 'Mark done'}</button>
         </div>
       </div>`;
@@ -1092,6 +1248,17 @@
         return h.type === 'challenge' ? renderChallengeCard(h, isDone, isPending) : renderDailyCard(h, isDone, isPending);
       }).join('');
       document.getElementById('habit-counter').textContent = `${done} / ${total}`;
+      const todayBox = document.getElementById('today-habits');
+      if (todayBox) {
+        todayBox.innerHTML = active.filter(h => !h.completedAt).map(h => {
+          const isDone = (h.doneDates || []).includes(today);
+          return `<div class="p-2.5 rounded-xl flex items-center gap-3" style="background: ${isDone ? 'var(--accent-soft)' : 'var(--bg-subtle)'};">
+            <button onclick="toggleHabitDone('${h.id}')" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style="background: ${isDone ? 'var(--accent)' : 'var(--bg-card)'}; border: 1.5px solid ${isDone ? 'var(--accent)' : 'var(--border-color)'}; color: #fff;">${isDone ? '✓' : ''}</button>
+            <div class="flex-1 min-w-0 text-xs font-semibold truncate${isDone ? ' line-through opacity-60' : ''}">${escapeHtml(h.label)}</div>
+            ${h.streak ? `<span class="text-[10px]" style="color: var(--text-secondary);">🔥 ${h.streak}d</span>` : ''}
+          </div>`;
+        }).join('') || `<div class="text-xs" style="color: var(--text-secondary);">No active habits.</div>`;
+      }
     }
 
     function renderTrophyCabinet() {
@@ -1160,6 +1327,289 @@
       return copy.slice(0, count);
     }
 
+    // ===== Personal trainer program (Phase 1) =====
+    // A/B anchor rotation, target 3 evening sessions/week on any days (no debt:
+    // missed days just shift the next session). Program week advances at the
+    // start of a new calendar week (Mon-Sun) if >=2 strength/bad-day sessions
+    // were completed in the previous calendar week. Sets ramp: wk1-2: 2 sets,
+    // wk3-5: 3 sets (+wildcard), wk6+: 4 sets.
+    const PROGRAM_ANCHORS = {
+      A: [
+        { key: 'goblet_squat', catalogId: 'Goblet_Squat', defaultWeight: 7.5 },
+        { key: 'bent_row', catalogId: 'Bent_Over_Two-Dumbbell_Row', defaultWeight: 7.5 },
+        { key: 'push_up', catalogId: 'Pushups', bodyweight: true, variation: 'Try decline or archer push-ups' }
+      ],
+      B: [
+        { key: 'rdl', catalogId: 'Stiff-Legged_Dumbbell_Deadlift', defaultWeight: 7.5 },
+        { key: 'shoulder_press', catalogId: 'Dumbbell_Shoulder_Press', defaultWeight: 5 },
+        { key: 'split_squat', catalogId: 'Split_Squat_with_Dumbbells', defaultWeight: 5 }
+      ]
+    };
+    const WILDCARD_IDS = ['Plank', 'Dumbbell_Lunges', 'Cat_Stretch', 'Groiners'];
+    const SWEAT_IDS = ['Mountain_Climbers', 'Star_Jump', 'Scissors_Jump', 'Double_Leg_Butt_Kick'];
+    const MOBILITY_IDS = ['Dynamic_Chest_Stretch', 'Overhead_Stretch', 'Runners_Stretch', 'Standing_Lateral_Stretch', 'Upper_Back_Stretch', 'Cat_Stretch', 'Groiners'];
+    let todayMode = 'strength';
+
+    function programSetsForWeek(week) { return week <= 2 ? 2 : week <= 5 ? 3 : 4; }
+    function programEstMinutes(week, mode) {
+      if (mode === 'badday') return 10;
+      if (mode === 'sweat') return 15;
+      if (mode === 'mobility') return 10;
+      return week <= 2 ? 15 : week <= 5 ? 25 : 40;
+    }
+    function weekKeyOf(iso) { // Monday of the calendar week containing iso
+      const d = new Date(iso + 'T00:00:00Z');
+      const dow = (d.getUTCDay() + 6) % 7; // Mon=0
+      d.setUTCDate(d.getUTCDate() - dow);
+      return d.toISOString().split('T')[0];
+    }
+    function sessionsInWeek(history, weekKey) {
+      return (history || []).filter(h => (h.mode === 'strength' || h.mode === 'badday') && weekKeyOf(h.date) === weekKey).length;
+    }
+    // Pure progression: returns new lift state after a session at given RPE.
+    function applyRpeToLift(lift, rpe, bodyweight) {
+      const l = { ...lift };
+      const repCap = bodyweight ? 15 : 12;
+      if (rpe === 'easy' || rpe === 'right') {
+        l.misses = 0;
+        l.reps += (rpe === 'easy' ? 2 : 1);
+        if (l.reps > repCap) {
+          if (bodyweight) { l.reps = repCap; l.variationReady = true; }
+          else { l.weightKg = Math.min(20, Math.round((l.weightKg + 1) * 10) / 10); l.reps = 8; }
+        }
+      } else if (rpe === 'tough') { // Brutal
+        l.misses = (l.misses || 0) + 1;
+        if (l.misses >= 2) {
+          l.misses = 0;
+          if (bodyweight || l.reps > 8) l.reps = Math.max(5, l.reps - 2);
+          else l.weightKg = Math.max(0, Math.round((l.weightKg - 1) * 10) / 10);
+        }
+      }
+      l.lastRpe = rpe;
+      return l;
+    }
+    function extendChallengeDays(current) {
+      const steps = [7, 14, 30, 66];
+      const next = steps.find(d => d > current);
+      return next || current;
+    }
+    // Pure calendar grid: array of {date|null, day, done, isToday} Mon-first.
+    function calendarGrid(year, month, doneDates, today) {
+      const done = new Set(doneDates || []);
+      const first = new Date(Date.UTC(year, month, 1));
+      const lead = (first.getUTCDay() + 6) % 7;
+      const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const cells = [];
+      for (let i = 0; i < lead; i++) cells.push({ date: null, day: null, done: false, isToday: false });
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        cells.push({ date: iso, day: d, done: done.has(iso), isToday: iso === today });
+      }
+      return cells;
+    }
+
+    function ensureProgramState() {
+      if (!state.program || typeof state.program !== 'object') {
+        state.program = { week: 1, next: 'A', lifts: {}, history: [], weekKey: weekKeyOf(todayISO()) };
+      }
+      const p = state.program;
+      if (!p.week) p.week = 1;
+      if (p.next !== 'A' && p.next !== 'B') p.next = 'A';
+      if (!p.lifts) p.lifts = {};
+      if (!Array.isArray(p.history)) p.history = [];
+      for (const letter of ['A', 'B']) for (const a of PROGRAM_ANCHORS[letter]) {
+        if (!p.lifts[a.key]) {
+          const safeId = a.catalogId.replace(/[^a-zA-Z0-9_-]/g, '_');
+          const existingW = state.weights && state.weights[safeId];
+          p.lifts[a.key] = {
+            weightKg: a.bodyweight ? 0 : (existingW != null ? existingW : a.defaultWeight),
+            reps: 8, misses: 0, lastRpe: null
+          };
+        }
+      }
+      // Advance program week when a new calendar week starts after a >=2-session week.
+      const curKey = weekKeyOf(todayISO());
+      if (!p.weekKey) p.weekKey = curKey;
+      else if (p.weekKey < curKey) {
+        if (sessionsInWeek(p.history, p.weekKey) >= 2) p.week += 1;
+        p.weekKey = curKey;
+      }
+      // Habit field defaults (additive migration).
+      (state.habits || []).forEach(h => {
+        if (!Array.isArray(h.doneDates)) h.doneDates = [];
+        if (h.archived == null) h.archived = false;
+      });
+    }
+
+    function findExercise(catalogId) {
+      return fullCatalog.find(e => e.id === catalogId) || FALLBACK_EXERCISES.find(e => e.id === catalogId) || null;
+    }
+
+    function buildProgramSession(mode) {
+      ensureProgramState();
+      const p = state.program;
+      if (mode === 'sweat') {
+        return SWEAT_IDS.map(findExercise).filter(Boolean).map(ex => ({
+          ...ex, prescriptionText: '40s on · 20s off × 3 rounds'
+        }));
+      }
+      if (mode === 'mobility') {
+        const rot = p.history.length % MOBILITY_IDS.length;
+        const ids = [...MOBILITY_IDS.slice(rot), ...MOBILITY_IDS.slice(0, rot)];
+        let list = ids.map(findExercise).filter(Boolean);
+        if (list.length < 5) { // offline/catalog gaps: fill with desk mobility moves
+          const have = new Set(list.map(e => e.id));
+          list = [...list, ...fullCatalog.filter(e => e.mode === 'desk' && !have.has(e.id))].slice(0, 5);
+        }
+        return list.slice(0, 5).map(ex => ({
+          ...ex, prescriptionText: '30s hold · slow breathing'
+        }));
+      }
+      const letter = p.next;
+      const anchors = PROGRAM_ANCHORS[letter];
+      const chosen = mode === 'badday' ? anchors.slice(0, 2) : anchors;
+      const sets = mode === 'badday' ? 2 : programSetsForWeek(p.week);
+      const list = chosen.map(a => {
+        const ex = findExercise(a.catalogId);
+        const lift = p.lifts[a.key];
+        return {
+          ...ex, programKey: a.key, bodyweight: !!a.bodyweight, variation: a.variation || null,
+          prescription: { sets, reps: lift.reps, weightKg: lift.weightKg }
+        };
+      }).filter(ex => ex && ex.id);
+      if (mode === 'strength' && p.week >= 3) {
+        const wid = WILDCARD_IDS[p.history.length % WILDCARD_IDS.length];
+        const w = findExercise(wid);
+        if (w) list.push({ ...w, prescriptionText: `${sets} sets · core/wildcard` });
+      }
+      return list;
+    }
+
+    function setTodayMode(mode) {
+      todayMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      renderStats();
+    }
+
+    function switchTab(tab) {
+      ['today', 'exercise', 'habits', 'settings'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      if (tab === 'exercise') renderExerciseTab();
+      if (tab === 'habits') { renderHabitCards(); renderHabitCalendar(); renderArchivedHabits(); }
+      window.scrollTo(0, 0);
+    }
+
+    function renderExerciseTab() {
+      ensureProgramState();
+      const p = state.program;
+      const doneThisWeek = sessionsInWeek(p.history, weekKeyOf(todayISO()));
+      const sum = document.getElementById('program-summary');
+      if (sum) sum.innerHTML =
+        `<div class="flex items-center justify-between">
+           <span>Week <b>${p.week}</b> · Next: <b>Session ${p.next}</b></span>
+           <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full" style="background: var(--accent-soft); color: var(--accent);">${doneThisWeek}/3 this week</span>
+         </div>
+         <div class="text-xs mt-1" style="color: var(--text-secondary);">${programSetsForWeek(p.week)} sets/anchor · ~${programEstMinutes(p.week, 'strength')} min · bad day = 10 min, still counts</div>`;
+      const anchorsEl = document.getElementById('anchor-list');
+      if (anchorsEl) {
+        anchorsEl.innerHTML = ['A', 'B'].map(letter =>
+          `<div class="text-[10px] font-bold uppercase tracking-wider mt-2" style="color: var(--text-secondary);">Session ${letter}</div>` +
+          PROGRAM_ANCHORS[letter].map(a => {
+            const ex = findExercise(a.catalogId);
+            const lift = p.lifts[a.key];
+            const rpeLabel = lift.lastRpe ? ` · last: ${lift.lastRpe === 'tough' ? 'Brutal' : lift.lastRpe === 'right' ? 'Just right' : 'Easy'}` : '';
+            const prog = p.history.filter(h => (h.exercises || []).some(e => e.key === a.key))
+              .slice(-5).map(h => { const e = h.exercises.find(x => x.key === a.key); return `${h.date.slice(5)}: ${e.sets}×${e.reps}${e.weightKg ? ' @' + e.weightKg + 'kg' : ''}`; }).join(' · ');
+            return `<div class="p-3 rounded-xl" style="background: var(--bg-subtle);">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold">${ex ? ex.name : a.key}</span>
+                <span class="text-xs font-bold" style="color: var(--accent);">${programSetsForWeek(p.week)} × ${lift.reps}${a.bodyweight ? '' : ' @ ' + lift.weightKg + ' kg'}</span>
+              </div>
+              <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${rpeLabel ? rpeLabel.slice(3) : 'Not started'}${prog ? ' · ' + prog : ''}</div>
+            </div>`;
+          }).join('')
+        ).join('');
+      }
+      const histEl = document.getElementById('history-list');
+      if (histEl) {
+        const recent = [...p.history].slice(-10).reverse();
+        histEl.innerHTML = recent.length ? recent.map(h =>
+          `<div class="flex items-center justify-between p-2.5 rounded-xl text-xs" style="background: var(--bg-subtle);">
+             <span><b>${h.date}</b> · ${h.mode}${h.session ? ' ' + h.session : ''}</span>
+             <span style="color: var(--text-secondary);">${h.rpe === 'tough' ? 'Brutal' : h.rpe === 'right' ? 'Just right' : h.rpe === 'easy' ? 'Easy' : ''}</span>
+           </div>`).join('')
+          : `<div class="text-xs" style="color: var(--text-secondary);">No sessions yet. Today tab → Strength.</div>`;
+      }
+    }
+
+    // Habit calendar + challenge extend + archive
+    let calHabitId = null;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    function selectCalHabit(id) { calHabitId = id; renderHabitCalendar(); }
+    function shiftCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderHabitCalendar();
+    }
+    function renderHabitCalendar() {
+      const sel = document.getElementById('cal-habit-select');
+      const grid = document.getElementById('cal-grid');
+      if (!sel || !grid) return;
+      if (!state.habits.some(h => h.id === calHabitId)) calHabitId = state.habits[0] ? state.habits[0].id : null;
+      sel.innerHTML = state.habits.map(h =>
+        `<option value="${h.id}"${h.id === calHabitId ? ' selected' : ''}>${escapeHtml(h.label)}${h.archived ? ' (archived)' : ''}</option>`).join('');
+      const h = state.habits.find(x => x.id === calHabitId);
+      document.getElementById('cal-month-label').textContent =
+        new Date(Date.UTC(calYear, calMonth, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      grid.innerHTML = calendarGrid(calYear, calMonth, h ? h.doneDates : [], todayISO()).map(c =>
+        c.date ? `<div class="cal-cell${c.done ? ' done' : ''}${c.isToday ? ' today' : ''}">${c.day}</div>` : '<div></div>'
+      ).join('');
+    }
+    function extendChallenge(id) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h || h.type !== 'challenge') return;
+      const next = extendChallengeDays(h.challengeDays || 14);
+      if (next === h.challengeDays) return;
+      h.challengeDays = next; // startDate + doneDates preserved: streak carries over
+      if (h.completedAt && (h.doneDates || []).length < next) h.completedAt = null;
+      h.archived = false;
+      renderStats(); renderHabitCards(); renderArchivedHabits(); renderHabitCalendar();
+      persist();
+    }
+    function archiveHabit(id) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      h.archived = true;
+      renderStats(); renderHabitCards(); renderArchivedHabits(); renderHabitCalendar(); renderTrophyCabinet();
+      persist();
+    }
+    function restoreHabit(id) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      h.archived = false;
+      renderStats(); renderHabitCards(); renderArchivedHabits(); renderHabitCalendar();
+      persist();
+    }
+    function renderArchivedHabits() {
+      const box = document.getElementById('archived-habits');
+      if (!box) return;
+      const archived = state.habits.filter(h => h.archived);
+      box.innerHTML = archived.length ? archived.map(h =>
+        `<div class="p-3 rounded-xl flex items-center gap-3" style="background: var(--bg-subtle);">
+           <div class="flex-1 min-w-0">
+             <div class="text-xs font-semibold truncate">${escapeHtml(h.label)}</div>
+             <div class="text-[10px] mt-0.5" style="color: var(--text-secondary);">${(h.doneDates || []).length} days done${h.type === 'challenge' ? ` · ${h.challengeDays}-day challenge` : ''}</div>
+           </div>
+           <button onclick="selectCalHabit('${h.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);">Calendar</button>
+           <button onclick="restoreHabit('${h.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full" style="background: var(--accent-soft); color: var(--accent);">Restore</button>
+         </div>`).join('')
+        : `<div class="text-xs" style="color: var(--text-secondary);">Nothing archived yet.</div>`;
+    }
+
     // Workouts
     function openSession(mode, forceNew = false) {
       activeMode = mode;
@@ -1190,21 +1640,28 @@
           list = pickRandom(deskPool, 3);
         }
       } else {
-        document.getElementById('session-tag').textContent = `EVENING SESSION • ${state.eveningMin} MIN`;
-        document.getElementById('session-heading').textContent = `Level ${state.level} Progressive Strength`;
-        if (list.length === 0) {
-          const anchors = eligible.filter((e) => e.tag.startsWith('Anchor'));
-          const wildcards = eligible.filter((e) => e.tag.startsWith('Wildcard'));
-          const selectedWildcards = pickRandom(wildcards, state.eveningMin >= 20 ? 2 : 1);
-          list = [...anchors, ...selectedWildcards];
-        }
+        // Program modes: strength / sweat / mobility / badday ('evening' = strength, legacy)
+        const pmode = mode === 'evening' ? 'strength' : mode;
+        activeMode = pmode;
+        ensureProgramState();
+        const p = state.program;
+        const titles = {
+          strength: `Session ${p.next} · Week ${p.week}`,
+          badday: `Bad day · Session ${p.next} (short)`,
+          sweat: 'Sweat circuit',
+          mobility: 'Mobility flow'
+        };
+        document.getElementById('session-tag').textContent =
+          `${pmode.toUpperCase()} • ~${programEstMinutes(p.week, pmode)} MIN`;
+        document.getElementById('session-heading').textContent = titles[pmode] || titles.strength;
+        list = buildProgramSession(pmode);
       }
 
       // Persist today's routine
       if (!state.todayRoutine || state.todayRoutine.date !== today) {
         state.todayRoutine = { date: today, desk: null, evening: null };
       }
-      state.todayRoutine[mode] = list.map((e) => e.id);
+      if (mode === 'desk') state.todayRoutine[mode] = list.map((e) => e.id);
       persist();
 
       activeList = list;
@@ -1222,14 +1679,20 @@
         const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' proper form')}`;
         const safeId = ex.id.replace(/[^a-zA-Z0-9_-]/g, '_');
         const isDumbbell = ex.gear.includes('dumbbells');
-        const w = (state.weights && state.weights[safeId] != null) ? state.weights[safeId] : 10;
-        const weightRow = isDumbbell ? `
+        const w = ex.prescription ? ex.prescription.weightKg
+          : (state.weights && state.weights[safeId] != null) ? state.weights[safeId] : 10;
+        const weightRow = (isDumbbell && !ex.bodyweight) ? `
           <div class="flex items-center gap-1 mt-1.5">
-            <button onclick="setWeight('${safeId}', -2.5)" class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">−</button>
-            <span id="weight-val-${safeId}" class="text-xs font-semibold tabular-nums px-2" style="color: var(--accent);">${w} kg</span>
-            <button onclick="setWeight('${safeId}', 2.5)" class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">+</button>
+            <button onclick="${ex.programKey ? `setProgramWeight('${ex.programKey}', -1)` : `setWeight('${safeId}', -2.5)`}" class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">−</button>
+            <span id="${ex.programKey ? `weight-val-prog-${ex.programKey}` : `weight-val-${safeId}`}" class="text-xs font-semibold tabular-nums px-2" style="color: var(--accent);">${w} kg</span>
+            <button onclick="${ex.programKey ? `setProgramWeight('${ex.programKey}', 1)` : `setWeight('${safeId}', 2.5)`}" class="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold border" style="background: var(--bg-card); border-color: var(--border-color); color: var(--text-primary);">+</button>
           </div>` : '';
-        const isSwappable = activeMode === 'desk' || ex.tag.startsWith('Wildcard');
+        const targetText = ex.prescription
+          ? `${ex.prescription.sets} × ${ex.prescription.reps}${ex.bodyweight ? '' : ' @ ' + ex.prescription.weightKg + ' kg'}`
+          : ex.prescriptionText ? ex.prescriptionText : `${target} ${ex.unit}`;
+        const variationHint = (ex.bodyweight && ex.variation && state.program && state.program.lifts[ex.programKey] && state.program.lifts[ex.programKey].variationReady)
+          ? `<div class="text-[11px] mt-1 font-semibold" style="color: var(--accent-warm);">${ex.variation}</div>` : '';
+        const isSwappable = activeMode === 'desk' || (activeMode === 'strength' && ex.tag.startsWith('Wildcard'));
         const swapBtn = isSwappable ? `
           <button onclick="swapExercise('${ex.id}')" class="text-[11px] font-semibold px-2.5 py-1 rounded-full border" style="background: var(--bg-card); border-color: var(--border-color);" title="Swap this exercise">
             ↺ Swap
@@ -1242,7 +1705,7 @@
                 <h4 class="font-bold text-sm mt-0.5">${ex.name}</h4>
                 ${weightRow}
               </div>
-              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent);">${target} ${ex.unit}</span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style="background: var(--accent-soft); color: var(--accent);">${targetText}</span>
             </div>
 
             <div class="studio-stage my-2.5" id="stage-${safeId}">
@@ -1262,7 +1725,7 @@
               </a>
             </div>
 
-            <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${ex.cue}</p>
+            <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${ex.cue}</p>${variationHint}
             ${(Array.isArray(ex.steps) && ex.steps.length > 1) ? `
             <details class="mt-2">
               <summary class="text-[11px] font-semibold cursor-pointer" style="color: var(--accent);">Form steps (${ex.steps.length})</summary>
@@ -1290,6 +1753,15 @@
 
     function shuffleSession() {
       openSession(activeMode, true);
+    }
+    function setProgramWeight(key, delta) {
+      ensureProgramState();
+      const lift = state.program.lifts[key];
+      if (!lift) return;
+      lift.weightKg = Math.max(0, Math.min(20, Math.round((lift.weightKg + delta) * 10) / 10));
+      const el = document.getElementById(`weight-val-prog-${key}`);
+      if (el) el.textContent = `${lift.weightKg} kg`;
+      persist();
     }
 
     function swapExercise(exId) {
@@ -1348,26 +1820,44 @@
     }
 
     function finishSession(effort) {
+      // effort: 'easy' | 'right' (Just right) | 'tough' (Brutal)
       logActivity();
-      if (effort === 'easy') {
-        state.level += 1;
-        state.eveningMin = Math.min(40, state.eveningMin + 2);
+      ensureProgramState();
+      const p = state.program;
+      if (['strength', 'badday', 'sweat', 'mobility'].includes(activeMode)) {
+        const letter = (activeMode === 'strength' || activeMode === 'badday') ? p.next : null;
+        const exercises = activeList.map(ex => ({
+          key: ex.programKey || null, name: ex.name,
+          sets: ex.prescription ? ex.prescription.sets : null,
+          reps: ex.prescription ? ex.prescription.reps : null,
+          weightKg: ex.prescription ? ex.prescription.weightKg : null
+        }));
+        if (letter) {
+          for (const ex of activeList) {
+            if (!ex.programKey) continue;
+            p.lifts[ex.programKey] = applyRpeToLift(p.lifts[ex.programKey], effort, !!ex.bodyweight);
+          }
+          p.next = letter === 'A' ? 'B' : 'A';
+        }
+        p.history.push({ date: todayISO(), mode: activeMode, session: letter, rpe: effort, exercises });
+        if (p.history.length > 200) p.history = p.history.slice(-200);
       }
-      const deskHabit = state.habits.find((h) => h.id === 'desk');
-      if (deskHabit && !(deskHabit.doneDates || []).includes(todayISO())) {
-        if (!deskHabit.doneDates) deskHabit.doneDates = [];
-        deskHabit.doneDates.push(todayISO());
-        deskHabit.streak = computeHabitStreak(deskHabit);
+      if (activeMode === 'desk') {
+        const deskHabit = state.habits.find((h) => h.id === 'desk');
+        if (deskHabit && !(deskHabit.doneDates || []).includes(todayISO())) {
+          if (!deskHabit.doneDates) deskHabit.doneDates = [];
+          deskHabit.doneDates.push(todayISO());
+          deskHabit.streak = computeHabitStreak(deskHabit);
+        }
       }
-
       renderStats();
       renderHabitCards();
       renderTrophyCabinet();
+      renderExerciseTab();
       persist();
       closeSession();
-      refreshWit(effort === 'easy'
-        ? `Progressed to Level ${state.level}. Evening target is now ${state.eveningMin} minutes.`
-        : `Session logged. Continuity held at ${state.streak} days.`);
+      const doneThisWeek = sessionsInWeek(p.history, weekKeyOf(todayISO()));
+      refreshWit(`Session logged. ${doneThisWeek}/3 this week · next: Session ${p.next}.`);
     }
 
     // Timer
@@ -1857,6 +2347,7 @@
               }
               if (typeof state.reminders.desk === 'string') state.reminders.desk = [state.reminders.desk];
               if (typeof state.reminders.evening === 'string') state.reminders.evening = [state.reminders.evening];
+              ensureProgramState();
               console.time('[MG] localStorage-write');
               localStorage.setItem('microgrind_v2', JSON.stringify(state));
               console.timeEnd('[MG] localStorage-write');
@@ -1867,6 +2358,7 @@
               console.time('[MG] archiveCompletedChallenges'); archiveCompletedChallenges(); console.timeEnd('[MG] archiveCompletedChallenges');
               console.time('[MG] renderHabitCards'); renderHabitCards(); console.timeEnd('[MG] renderHabitCards');
               console.time('[MG] renderTrophyCabinet'); renderTrophyCabinet(); console.timeEnd('[MG] renderTrophyCabinet');
+              renderExerciseTab(); renderHabitCalendar(); renderArchivedHabits();
               renderReminderTimes();
               scheduleNativeReminders();
               console.log('[MG] sync complete');
@@ -2005,6 +2497,12 @@
     console.time('[MG] renderStats-init'); renderStats(); console.timeEnd('[MG] renderStats-init');
     console.time('[MG] renderHabitCards-init'); renderHabitCards(); console.timeEnd('[MG] renderHabitCards-init');
     console.time('[MG] renderTrophyCabinet-init'); renderTrophyCabinet(); console.timeEnd('[MG] renderTrophyCabinet-init');
+    ensureProgramState();
+    renderStats();
+    renderHabitCards();
+    renderExerciseTab();
+    renderHabitCalendar();
+    renderArchivedHabits();
     console.log('[MG] init complete, calling initCloud');
     refreshWit();
     loadExerciseCatalog();
