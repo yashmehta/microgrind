@@ -1654,7 +1654,7 @@
       const r = last7Report(state.program.history, state.habits, todayISO(), state.streak);
       const row = (label, val) => `<div class="flex items-center justify-between text-xs"><span style="color: var(--text-secondary);">${label}</span><span class="font-semibold">${val}</span></div>`;
       el.innerHTML =
-        row('Sessions', `${r.sessions} (strength ${r.byMode.strength} · bad day ${r.byMode.badday} · sweat ${r.byMode.sweat} · mobility ${r.byMode.mobility})`) +
+        row('Sessions', `${r.sessions} · S${r.byMode.strength} B${r.byMode.badday} Sw${r.byMode.sweat} M${r.byMode.mobility}`) +
         row('Effort', `Easy ${r.rpe.easy} · Just right ${r.rpe.right} · Brutal ${r.rpe.tough}`) +
         row('Habits', `${r.habitDone}/${r.habitPossible} · ${r.habitPct}%`) +
         row('Streak', `${r.streak} day${r.streak === 1 ? '' : 's'}`);
