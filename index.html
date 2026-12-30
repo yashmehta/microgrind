@@ -1929,7 +1929,10 @@
         document.getElementById('session-tag').textContent = 'DESK ESCAPE • 5–8 MIN';
         document.getElementById('session-heading').textContent = 'Standing Mobility Break';
         if (list.length === 0) {
-          const deskPool = eligible.filter((e) => e.mode === 'desk');
+          // Rotate: exclude moves already done today so each break is fresh
+          const doneIds = new Set((state.todayRoutine && state.todayRoutine.date === today && state.todayRoutine.deskDoneIds) || []);
+          let deskPool = eligible.filter((e) => e.mode === 'desk' && !doneIds.has(e.id));
+          if (deskPool.length < 3) deskPool = eligible.filter((e) => e.mode === 'desk');
           list = pickRandom(deskPool, 3);
         }
       } else {
@@ -2136,6 +2139,11 @@
         if (p.history.length > 200) p.history = p.history.slice(-200);
       }
       if (activeMode === 'desk') {
+        // Mark these moves done today and clear the saved set: next break gets new ones
+        const tr = state.todayRoutine || (state.todayRoutine = { date: todayISO(), desk: null, evening: null });
+        if (tr.date !== todayISO()) { tr.date = todayISO(); tr.deskDoneIds = []; }
+        tr.deskDoneIds = [...new Set([...(tr.deskDoneIds || []), ...activeList.map((e) => e.id)])];
+        tr.desk = null;
         const deskHabit = state.habits.find((h) => h.id === 'desk');
         if (deskHabit && !(deskHabit.doneDates || []).includes(todayISO())) {
           if (!deskHabit.doneDates) deskHabit.doneDates = [];
